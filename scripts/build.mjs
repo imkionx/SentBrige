@@ -21,9 +21,10 @@ const path = 'dist/SentBrige.user.js';
 const previous = existsSync(path) ? read(path) : null;
 const saved = previous?.match(/^\/\/ @version\s+(\d+\.\d+\.\d+)$/m)?.[1];
 if (previous !== null && !saved) throw Error('Cannot determine the installed script version in ' + path);
-const changed = previous !== null && previous !== compose(saved).trimEnd();
-const version = changed ? saved.replace(/\d+$/, patch => String(BigInt(patch) + 1n)) : saved || declared;
-if (declared !== version && declared !== saved) throw Error('Unexpected version in package.json, expected ' + version);
+const release = process.argv.includes('--release');
+if (release && (process.argv.includes('--stdout') || process.argv.includes('--check'))) throw Error('Use --release only for final builds');
+const version = release ? declared.replace(/\d+$/, patch => String(BigInt(patch) + 1n)) : declared;
+const changed = previous !== null && previous !== compose(version).trimEnd();
 const output = compose(version);
 new Script(output);
 if (process.argv.includes('--stdout')) {
@@ -31,7 +32,7 @@ if (process.argv.includes('--stdout')) {
 } else {
   if (process.argv.includes('--check')) {
     if (changed || !previous || declared !== version) throw Error('Run node scripts/build.mjs to update ' + path);
-  } else if (changed || !previous) {
+  } else if (changed || !previous || release) {
     mkdirSync('dist', { recursive: true });
     if (declared !== version) {
       writeFileSync('package.json', manifest.replace(/("version"\s*:\s*")[^"]+"/, (_, prefix) => prefix + version + '"'));

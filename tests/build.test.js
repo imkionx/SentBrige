@@ -4,8 +4,8 @@ import { mkdirSync, mkdtempSync, cpSync, readFileSync, writeFileSync, appendFile
 import { execFileSync } from 'node:child_process';
 import { resolve, join, dirname } from 'node:path';
 
-test('changed builds increment the decimal patch once, previews and repeat builds do not write', t => {
-  const work = resolve('.work');
+test('regular builds keep the version; release increments once', t => {
+    const work = resolve('.work');
   mkdirSync(work, { recursive:true });
   const cwd = mkdtempSync(join(work, 'build-test-'));
   t.after(() => {
@@ -29,16 +29,20 @@ test('changed builds increment the decimal patch once, previews and repeat build
   const preview = build('--stdout');
   assert.equal(version(),'1.0.9');
   assert.equal(readFileSync(dist,'utf8'),original);
-  assert.match(preview, /@version\s+1\.0\.10\n/);
-  assert.match(preview, /双语对照阅读 · v1\.0\.10/);
+  assert.match(preview, /@version\s+1\.0\.9\n/);
+  assert.match(preview, /双语对照阅读 · v1\.0\.9/);
   build();
-  assert.equal(version(),'1.0.10');
+  assert.equal(version(),'1.0.9');
   assert.equal(readFileSync(dist,'utf8'),preview);
+  build('--check');
+  appendFileSync(join(cwd,'src','reader.js'), '\n// another change\n');
+  build();
+  assert.equal(version(),'1.0.9');
+  assert.throws(() => build('--release','--check'), /Use --release/);
+  build('--release');
+  assert.equal(version(),'1.0.10');
+  assert.match(readFileSync(dist,'utf8'), /@version\s+1\.0\.10\n/);
   build('--check');
   build();
   assert.equal(version(),'1.0.10');
-  appendFileSync(join(cwd,'src','reader.js'), '\n// another change\n');
-  build();
-  assert.equal(version(),'1.0.11');
-  assert.match(readFileSync(dist,'utf8'), /@version\s+1\.0\.11\n/);
 });

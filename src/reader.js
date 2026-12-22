@@ -105,6 +105,57 @@ function makeRange(node, a, b) {
   return range;
 }
 
+function compactRecord(record) {
+  const { root, lines, controller } = record;
+  for (const line of lines) line.dataset.jqCompact = '';
+  let item = root.parentElement;
+  for (let depth = 0; item && depth < 4 && !item.matches('body,html'); depth++, item = item.parentElement) {
+    const display = getComputedStyle(item).display;
+    if ((display === 'grid' || display === 'inline-grid') && item.children.length > 1 && Array.from(item.children).every(child => child.getBoundingClientRect().width <= 160)) {
+      const container = item;
+      container.dataset.jqReflow = 'grid';
+      controller.signal.addEventListener('abort', () => setTimeout(() => {
+        if (!container.querySelector('jq-translation[data-jq-compact]')) delete container.dataset.jqReflow;
+      }, 0), { once: true });
+      break;
+    }
+  }
+  // Widen isolated narrow floating controls without disturbing normal layout.
+  const control = root.closest('button,[role="button"]');
+  if (control && control.getBoundingClientRect().width < 60 && getComputedStyle(control).translate === 'none') {
+    let floating = control;
+    while (floating && !floating.matches('body,html') && !['absolute','fixed'].includes(getComputedStyle(floating).position)) floating = floating.parentElement;
+    if (floating && !floating.matches('body,html') && floating.getBoundingClientRect().width < 80) {
+      const rect = control.getBoundingClientRect();
+      control.dataset.jqFloatControl = '';
+      control.style.setProperty('--jq-control-shift', Math.min(0, innerWidth - rect.left - 104) + 'px');
+      controller.signal.addEventListener('abort', () => setTimeout(() => {
+        if (!control.querySelector('jq-translation[data-jq-compact]')) {
+          delete control.dataset.jqFloatControl;
+          control.style.removeProperty('--jq-control-shift');
+        }
+      }, 0), { once: true });
+    }
+  }
+  // Keep expanding lists in floating panels reachable.
+  for (let list = root.parentElement, depth = 0; list && depth < 5 && !list.matches('body,html'); depth++, list = list.parentElement) {
+    if (list.children.length < 3) continue;
+    const rect = list.getBoundingClientRect();
+    if (!rect.width || rect.width > innerWidth * 0.75 || rect.top >= innerHeight - 80 || Math.max(rect.bottom, rect.top + list.scrollHeight) <= innerHeight - 8) continue;
+    let overlay = list;
+    while (overlay && !overlay.matches('body,html') && !['absolute', 'fixed'].includes(getComputedStyle(overlay).position)) overlay = overlay.parentElement;
+    if (!overlay || overlay.matches('body,html')) continue;
+    list.dataset.jqOverlay = '';
+    list.style.setProperty('--jq-overlay-top', Math.max(0, rect.top) + 'px');
+    controller.signal.addEventListener('abort', () => setTimeout(() => {
+      if (!list.querySelector('jq-translation[data-jq-compact]')) {
+        delete list.dataset.jqOverlay;
+        list.style.removeProperty('--jq-overlay-top');
+      }
+    }, 0), { once: true });
+    break;
+  }
+}      
 function renderRun(record, run, results, config, markers) {
   const { nodes, chunks, boundaries } = run;
   const translated = chunks.flatMap((chunk, index) => results[index] ? [{ ...chunk, result: results[index] }] : []);
@@ -317,7 +368,25 @@ export class Reader {
       if (!visible(root)) { this.records.delete(root); return; }
       if (!runs.every(run => run.nodes.every(n => root.contains(n.node) && n.snapshot === n.node.data))) return;
       try {
+        const width = root.getBoundingClientRect().width;
         runs.forEach((run, i) => renderRun(record, run, results[i], this.config, this.markers));
+        if (width > 0 && (width < 96 || (root.clientHeight > 0 && root.scrollHeight > root.clientHeight + 1))) compactRecord(record);
+        // Expand in-flow flex/grid ancestors when translated content outgrows them.
+        let child = root;
+        for (let depth = 0; child.parentElement && depth < 6; depth++) {
+          const parent = child.parentElement;
+          if (parent.matches('body,html')) break;
+          const style = getComputedStyle(parent);
+          if (['absolute', 'fixed'].includes(style.position)) break;
+          if (parent.hasAttribute('data-jq-flow-expand') || (['flex', 'inline-flex', 'grid', 'inline-grid'].includes(style.display) && style.overflowY === 'visible' && child.getBoundingClientRect().height > parent.getBoundingClientRect().height + 2)) {
+            parent.dataset.jqFlowExpand = '';
+            controller.signal.addEventListener('abort', () => setTimeout(() => {
+              if (!parent.querySelector('jq-translation[data-jq]')) delete parent.dataset.jqFlowExpand;
+            }, 0), { once: true });
+          }
+          child = parent;
+        }
+
         this.count += record.lines.length;
       } finally { this.observer.takeRecords(); }
     } catch (error) {

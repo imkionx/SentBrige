@@ -2,15 +2,17 @@
 
 [回到首页](../README.md) · [阅读与设置](usage.md) · [从源码构建](../CONTRIBUTING.md#构建和测试-windows-安装器)
 
-从 [v1.0.4 发布页](https://github.com/imkionx/SentBrige/releases/tag/v1.0.4) 下载 `SentBrige-Setup-1.0.4.exe`，或解压 `SentBrige-1.0.4.zip` 后打开 `SentBrige/releases/`。GitHub 自动生成的 Source code 压缩包只含仓库文件。向导适用于 Windows 10 或 11，使用系统的 .NET Framework 4.x，无需管理员权限。也可以直接安装[单文件脚本](../dist/SentBrige.user.js)。
+从 [v1.0.9 发布页](https://github.com/imkionx/SentBrige/releases/tag/v1.0.9) 下载 `SentBrige-Setup-1.0.9.exe`，或解压 `SentBrige-1.0.9.zip` 后打开 `SentBrige/releases/`。GitHub 自动生成的 Source code 压缩包只含仓库文件。向导适用于 Windows 10 或 11，使用系统的 .NET Framework 4.x，无需管理员权限。也可以直接安装[单文件脚本](../dist/SentBrige.user.js)。
 
-安装器未签名。请先核对发布地址，在下载目录打开 PowerShell，运行以下命令，并将结果与同一版本 `SHA256SUMS-1.0.4.txt` 中对应文件名的值逐位比较。一致后再双击安装器。
+安装器未签名。请先核对发布地址，在下载目录打开 PowerShell，运行以下命令，并将结果与同一版本 `SHA256SUMS-1.0.9.txt` 中对应文件名的值逐位比较。一致后再双击安装器。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\SentBrige-Setup-1.0.4.exe
+Get-FileHash -Algorithm SHA256 .\SentBrige-Setup-1.0.9.exe
 ```
 
-**旧版升级**　v1.0.4 更改了脚本名称和命名空间。若原版仍在运行，建议先备份，再用向导的“导出脚本”保存 `SentBrige.user.js`，将其内容粘贴到原脚本编辑器，替换全部代码并保存。若已经单独安装新版，请检查篡改猴列表，只启用一个版本。
+**从 v1.0.4 或更新版本升级**　在向导中选择“安装或更新”，确认篡改猴显示“句桥 SentBrige”和目标版本。确认更新后点击“验证版本”，再刷新已打开的网页。
+
+**从 v1.0.3 或更早版本升级**　v1.0.4 更改了脚本名称和命名空间。若原版仍在运行，建议先备份，再用向导的“导出脚本”保存 `SentBrige.user.js`，将其内容粘贴到原脚本编辑器，替换全部代码并保存。若已经单独安装新版，请检查篡改猴列表，只启用一个版本。
 
 ![句桥 SentBrige Windows 安装向导，默认选择 Microsoft Edge](setup.png)
 

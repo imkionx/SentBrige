@@ -155,8 +155,19 @@ export class TranslatorClient {
 
   async local(texts, from) {
     if (!this.sessions.has(from)) this.sessions.set(from, this.openSession(from));
-    const session = await this.sessions.get(from);
-    const translate = value => session.translate(value, { signal: this.signal });
+    let session = await this.sessions.get(from);
+    const translate = async value => {
+      try {
+        return await session.translate(value, { signal: this.signal });
+      } catch (error) {
+        if (error?.name !== 'UnknownError' || this.signal.aborted) throw error;
+        session.destroy?.();
+        const retry = this.openSession(from);
+        this.sessions.set(from, retry);
+        session = await retry;
+        return session.translate(value, { signal: this.signal });
+      }
+    };
     const results = [];
     for (const text of texts) {
       this.signal.throwIfAborted();

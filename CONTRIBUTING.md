@@ -27,7 +27,7 @@ node scripts/build.mjs --check
 
 从 [src/](src/) 修改源代码。构建器按照 [scripts/build.mjs](scripts/build.mjs) 中的依赖顺序合并模块并生成 [dist/SentBrige.user.js](dist/SentBrige.user.js)。保留单行相对路径的具名导入，导出使用具名的 `const`、`function` 或 `class`。新增模块需要更新合并顺序。提交时一并包含生成文件，CI 会核对它与源码的一致性。
 
-保留上次生成的安装脚本作为比较基准。每次写入有变化的脚本前，构建器会将十进制补丁号加一，例如 `1.0.9 → 1.0.10`。版本会同步写入 `package.json`、油猴元数据和设置面板。内容未变时不重写。使用 `node scripts/build.mjs --stdout` 可在内存中预览待发布脚本，`--check` 仅检查一致性。
+普通构建沿用 `package.json` 中的版本。用 `--stdout` 在内存中预览，用 `--check` 检查生成文件是否与源码一致。这两种选项都不能与 `--release` 合用。文档修改、重复构建和复现已有版本都沿用当前版本号。
 
 - [text.js](src/text.js) 与 [align.js](src/align.js) 处理断句、原始位置映射和双向词组分配。新增测试时注意 UTF-16 边界、重复词和语序变化。
 - [providers.js](src/providers.js) 与 [baidu.js](src/baidu.js) 适配翻译服务。[queue.js](src/queue.js) 负责合批、并发、取消和会话内缓存。
@@ -48,7 +48,7 @@ node tests/demo.cjs
 Windows 默认使用已安装的 Edge。其他平台默认使用 Playwright Chromium，需要先运行 `npx playwright install chromium`。可用 `BROWSER_CHANNEL` 环境变量指定已安装的浏览器通道，例如 `msedge`。
 
 - [defaults.cjs](tests/defaults.cjs) 使用隔离的浏览器配置，以本地存储模拟油猴设置，检查中文标题、开关持久化、站点隔离、单页跳转、刷新、新标签及浏览器重启。
-- [browser.cjs](tests/browser.cjs) 使用本地测试页面和模拟请求，检查懒加载、悬停、语言切换、样式复用、旧响应丢弃、错误重试与还原。
+- [browser.cjs](tests/browser.cjs) 使用本地测试页面和模拟请求，检查限行标题、窄导航、浮动菜单、固定高度容器、懒加载、悬停、语言切换、样式复用、旧响应丢弃、错误重试与还原。
 - [demo.cjs](tests/demo.cjs) 直接打开离线示例，检查高亮、增删段落及窄屏布局。运行 `node tests/demo.cjs --preview` 重新生成 README 截图。
 - [edge.cjs](tests/edge.cjs) 在支持内置翻译的 Edge 中运行 `node tests/edge.cjs`。它在本机打开临时测试页，在隔离环境加载发布脚本，调用真实英译简中模型。第一次可能联网下载模型到 `.work/edge-test`，请预留磁盘空间。加上 `--preview` 可更新使用指南中的设置面板截图。该测试不在 CI 自动运行。
 
@@ -73,9 +73,9 @@ node tests/installer.cjs
 
 ## 发布检查
 
-1. 更新 [更新日志](CHANGELOG.md)，构建后核对自动生成的补丁号。
-2. 运行构建与测试，目视检查演示页及一个真实阅读页面。确认没有提交密钥、浏览器配置或测试残留。
-3. 同步中英文首页、安装指南和使用指南中的版本及下载地址。提交源码、文档与 `dist/SentBrige.user.js`，确认 CI 通过，在同一提交创建 `v<版本>` 标签。
+1. 准备新版本时运行一次 `node scripts/build.mjs --release`。每次运行都会递增十进制补丁号，例如 `1.0.9 → 1.0.10`。若本地已经生成目标版本，直接运行 `node scripts/build.mjs --check`，核对 `package.json`、脚本的 `@version` 和设置面板中的版本。
+2. 更新[更新日志](CHANGELOG.md)、中英文首页和两份安装与使用指南中的版本及链接，再运行构建与测试。目视检查演示页及一个真实阅读页面，确认没有提交密钥、浏览器配置或测试残留。
+3. 提交源码、测试、文档与 `dist/SentBrige.user.js`，确认 CI 通过，在同一提交创建 `v<版本>` 标签。用该提交的文件构建安装器，运行 `./scripts/build-installer.ps1 -Test` 验证内嵌脚本。
 4. 在 GitHub Release 中附上单文件脚本、Windows 安装器、含安装器与演示页的完整 ZIP 以及这三个文件的 SHA-256 校验值。发布后从公开链接重新下载并核对。
 
 提交的修改沿用项目的 [MIT 许可证](LICENSE)。

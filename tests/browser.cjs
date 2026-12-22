@@ -117,21 +117,92 @@ const { mkdirSync } = require('node:fs');
         '@keyframes reveal{from{opacity:0}to{opacity:1}}' +
         '#visibility[data-show] #fade,#visibility[data-show] #partial span{animation:reveal .3s forwards}' +
         '@media(min-width:1100px){#narrow{display:none}}' +
+        '#video-title,#clamp-control{position:fixed;top:0;right:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden;width:160px}#clamp-control{right:200px}#video-title.ytd-video-renderer{max-height:32px}' +
+        '.ytLockupMetadataViewModelTitle{position:fixed;top:100px;right:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;max-height:32px;overflow:hidden;width:160px;line-height:16px}#youtube-control{right:200px}' +
+        '#generic-snippet,#generic-control {position:fixed;bottom:0;right:0}' +
         '</style>' +
         '<h1 id="title" aria-label="Do not translate attributes"><span class="line" aria-hidden="true">' +
         '<b>Software</b> <b>still</b> <b>starts</b></span><span class="line" aria-hidden="true">' +
         '<b>with</b> <b>you</b></span></h1>' +
+        '<h3><a id="video-title" class="ytd-video-renderer" href="#"><yt-formatted-string>A long video title that should be fully visible after translation</yt-formatted-string></a></h3>' +
+        '<h3><a id="youtube-title" class="ytLockupMetadataViewModelTitle" href="#">A long YouTube video title that should be fully visible after translation</a></h3>' +
+        '<h3><a id="youtube-control" class="ytLockupMetadataViewModelTitle" translate="no" href="#">An untranslated YouTube title that should remain clamped to two lines</a></h3>' +
+        '<h3 id="clamp-control" translate="no">An untranslated title that should remain clamped to one line</h3>' +
+        '<div id="generic-snippet" style="display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;max-height:36px;overflow:hidden;width:160px">A long video description that should become fully visible after translation.</div>' +
+        '<div id="generic-control" translate="no" style="display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;max-height:36px;overflow:hidden;width:160px">An untranslated description retains its original layout.</div>' +
+        '<div style="display:flex"><a id="compact-link" href="#" style="display:block;width:60px;height:24px;overflow:hidden">Compact label</a><span translate="no">Neighbor</span></div>' +
+        '<div><a id="wide-link" href="#" style="display:block;width:180px;height:32px;line-height:32px">Wide label</a><span id="after-wide" translate="no">Next</span></div>' +
+        '<h3 id="fixed-title" style="width:160px;height:36px;overflow:hidden"><a href="#"><span>A longer card title to translate</span><span translate="no">!</span></a></h3>' +
+        '<h3 id="fixed-control" translate="no" style="width:160px;height:36px;overflow:hidden">A control title</h3>' +
         '<h2 id="break">Build<br>together</h2>' +
         '<p id="aria" aria-hidden="true">Visually present.</p>' +
         '<div id="fade"><p>Fades into view.</p></div><p id="transition">Transitions into view.</p>' +
         '<h2 id="partial">First <span>and last</span></h2>' +
         '<p id="narrow">Small screen.</p>' +
+        '<div id="nav-grid" style="display:grid;width:320px;height:48px;grid-template-columns:repeat(4,80px);grid-template-rows:repeat(2,24px);grid-auto-flow:column"><a id="nav-one" href="#">First item</a><a href="#">Second item</a><a href="#">Third item</a><a href="#">Fourth item</a><a href="#">Fifth item</a><a href="#">Sixth item</a><a href="#">Seventh item</a><a href="#">Eighth item</a></div><p id="after-grid">After grid</p>' +
         '<div id="excluded" aria-hidden="true"><span style="opacity:0">Transparent.</span>' +
         '<span style="visibility:hidden">Invisible.</span><i style="display:none">Hidden.</i>' +
         '<p style="position:absolute;clip-path:inset(50%)">Clipped.</p><p translate="no">Excluded.</p></div>';
       document.body.prepend(demo);
     });
+    await waitLines('#generic-snippet');
+    await page.locator('#nav-grid').scrollIntoViewIfNeeded();
+    await waitLines('#nav-one');
+    assert.equal(await page.locator('#nav-grid').getAttribute('data-jq-reflow'), 'grid');
+    assert.ok(await page.locator('#nav-one').evaluate(el => el.getBoundingClientRect().width >= 130 && el.querySelector('jq-translation').getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom + 1));
+    assert.ok(await page.locator('#nav-grid').evaluate(el => el.getBoundingClientRect().bottom <= document.querySelector('#after-grid').getBoundingClientRect().top + 1));
+    await page.locator('#compact-link').scrollIntoViewIfNeeded();
+    await waitLines('#compact-link');
+    assert.equal(await page.locator('#compact-link jq-translation').evaluate(el => getComputedStyle(el).display), 'block');
+    assert.ok(await page.locator('#compact-link').evaluate(el => el.querySelector('jq-translation').getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom + 1));
+    assert.equal(await page.locator('jq-reader-ui[data-jq-tip]').count(), 0);
+    await page.locator('#wide-link').scrollIntoViewIfNeeded();
+    await waitLines('#wide-link');
+    assert.ok(await page.locator('#wide-link').evaluate(el => el.querySelector('jq-translation').getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom + 1 && el.getBoundingClientRect().bottom <= document.querySelector('#after-wide').getBoundingClientRect().top + 1));
+    await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<div id="floating-test" style="position:fixed;top:100px;right:0;width:180px;z-index:1000"><div id="floating-list" style="display:grid;grid-template-columns:1fr">' + '<a href="#" style="display:block;height:32px;line-height:32px">Menu item</a>'.repeat(30) + '</div></div>'));
+    await waitLines('#floating-list a:first-child');
+    await page.waitForFunction(() => document.querySelector('#floating-list').hasAttribute('data-jq-overlay'));
+    assert.ok(await page.locator('#floating-list').evaluate(el => el.getBoundingClientRect().bottom <= innerHeight - 7 && el.scrollHeight > el.clientHeight && getComputedStyle(el).overflowY === 'auto'));
+    assert.ok(await page.locator('#floating-list a:first-child').evaluate(el => el.querySelector('jq-translation').getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom + 1 && el.getBoundingClientRect().bottom <= el.nextElementSibling.getBoundingClientRect().top + 1));
+    await page.locator('#floating-list a:last-child').scrollIntoViewIfNeeded();
+    await waitLines('#floating-list a:last-child');
+    await page.locator('#floating-test').evaluate(el => el.remove());
+    await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<div id="narrow-float" style="position:fixed;top:100px;right:0;width:40px;z-index:1000"><button id="narrow-control" style="width:40px;display:flex;flex-direction:column"><span>Refresh items</span></button></div><button id="normal-control" style="width:40px">Other action</button>'));
+    await waitLines('#narrow-control');
+    await page.waitForFunction(() => document.querySelector('#narrow-control').hasAttribute('data-jq-float-control'));
+    assert.ok(await page.locator('#narrow-control').evaluate(el => el.getBoundingClientRect().width >= 96 && el.getBoundingClientRect().right <= innerWidth - 7 && el.querySelector('jq-translation').getBoundingClientRect().width >= 60));
+    await page.locator('#normal-control').scrollIntoViewIfNeeded();
+    await waitLines('#normal-control');
+    assert.equal(await page.locator('#normal-control').getAttribute('data-jq-float-control'), null);
+    await page.locator('#narrow-float').evaluate(el => el.remove());
+    await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<div id="flow-test"><div id="flow-header" style="display:flex;align-items:center;height:36px"><div><span id="flow-text">This is a longer test sentence. Here is another sentence.</span></div></div><div id="flow-after">Next item</div></div>'));
+    await page.locator('#flow-text').scrollIntoViewIfNeeded();
+    await waitLines('#flow-text');
+    await page.waitForFunction(() => document.querySelector('#flow-header').hasAttribute('data-jq-flow-expand'));
+    assert.ok(await page.locator('#flow-text').evaluate(el => el.getBoundingClientRect().bottom <= document.querySelector('#flow-after').getBoundingClientRect().top + 1));
+    await page.evaluate(() => document.querySelector('#flow-test').remove());
+
+        await page.locator('#fixed-title').scrollIntoViewIfNeeded();
+    await waitLines('#fixed-title');
+    assert.equal(await page.locator('#fixed-title').evaluate(el => el.querySelector('jq-translation').getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom + 1), true);
+    assert.equal(await page.locator('#fixed-control').evaluate(el => getComputedStyle(el).height), '36px');
+    assert.equal(await page.locator('#generic-snippet').evaluate(el => getComputedStyle(el).maxHeight), 'none');
+    assert.equal(await page.locator('#generic-snippet').evaluate(el => getComputedStyle(el).webkitLineClamp), 'none');
+    assert.equal(await page.locator('#generic-snippet').evaluate(el => el.querySelector('jq-translation').getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom + 1), true);
+    assert.equal(await page.locator('#generic-control').evaluate(el => getComputedStyle(el).maxHeight), '36px');
     await waitLines('#title');
+    await waitLines('#video-title');
+    assert.equal(await page.locator('#video-title > jq-translation').textContent(), 'zh-Hans A long video title that should be fully visible after translation');
+    assert.equal(await page.locator('#video-title').evaluate(el => getComputedStyle(el).webkitLineClamp), 'none');
+    assert.equal(await page.locator('#video-title').evaluate(el => getComputedStyle(el).maxHeight), 'none');
+    assert.equal(await page.locator('#video-title').evaluate(el => el.querySelector('jq-translation').getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom + 1), true);
+    assert.equal(await page.locator('#clamp-control').evaluate(el => getComputedStyle(el).webkitLineClamp), '1');
+    await waitLines('#youtube-title');
+    assert.equal(await page.locator('#youtube-title').evaluate(el => getComputedStyle(el).webkitLineClamp), 'none');
+    assert.equal(await page.locator('#youtube-title').evaluate(el => getComputedStyle(el).maxHeight), 'none');
+    assert.equal(await page.locator('#youtube-title').evaluate(el => el.querySelector('jq-translation').getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom + 1), true);
+    assert.equal(await page.locator('#youtube-control').evaluate(el => getComputedStyle(el).webkitLineClamp), '2');
+    assert.equal(await page.locator('#youtube-control').evaluate(el => getComputedStyle(el).maxHeight), '32px');
     await waitLines('#break');
     await waitLines('#aria');
     await waitLines('#partial');
@@ -139,6 +210,7 @@ const { mkdirSync } = require('node:fs');
     assert.equal(await page.locator('#break > jq-translation').textContent(),'zh-Hans Build together');
     assert.equal(await page.locator('#fade jq-translation,#transition jq-translation,#narrow jq-translation').count(), 0);
     assert.equal(await page.locator('#partial jq-translation').textContent(),'zh-Hans First');
+    await page.locator('#partial').scrollIntoViewIfNeeded();
     await page.locator('#visibility').evaluate(el => el.dataset.show = '');
     await waitLines('#fade');
     await waitLines('#transition');
@@ -156,6 +228,7 @@ const { mkdirSync } = require('node:fs');
       document.querySelector('#feed').innerHTML = '<p>Slow original.</p>';
       document.body.classList.add('changed');
     });
+    await page.locator('#hidden').scrollIntoViewIfNeeded();
     await waitLines('#hidden');
     await page.waitForFunction(() => calls.includes('Slow original.'));
     await page.evaluate(() => { document.querySelector('#feed p').firstChild.data = 'Fresh content. Another one.'; });

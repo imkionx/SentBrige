@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         句桥 SentBrige
 // @namespace    urn:sentbrige:bilingual-reader
-// @version      1.0.4
+// @version      1.0.9
 // @description  逐句双语排版、同色词组下划线与悬停连线。默认自动翻译，中文标题页手动开启。
 // @description:en Sentence pairs, color-coded phrases and hover links. On-device translation by default.
 // @license      MIT
@@ -462,8 +462,19 @@ class TranslatorClient {
 
   async local(texts, from) {
     if (!this.sessions.has(from)) this.sessions.set(from, this.openSession(from));
-    const session = await this.sessions.get(from);
-    const translate = value => session.translate(value, { signal: this.signal });
+    let session = await this.sessions.get(from);
+    const translate = async value => {
+      try {
+        return await session.translate(value, { signal: this.signal });
+      } catch (error) {
+        if (error?.name !== 'UnknownError' || this.signal.aborted) throw error;
+        session.destroy?.();
+        const retry = this.openSession(from);
+        this.sessions.set(from, retry);
+        session = await retry;
+        return session.translate(value, { signal: this.signal });
+      }
+    };
     const results = [];
     for (const text of texts) {
       this.signal.throwIfAborted();
@@ -735,7 +746,18 @@ class Markers {
       ' font-style:normal!important; font-weight:400!important; color:inherit!important;' +
       ' font-size:' + config.size + '%!important; padding:' + config.gap + 'px 0 ' +
       Math.round(config.gap * .85) + 'px!important; }' +
-      'jq-flex[data-jq] { display:block!important; min-width:0!important; }'
+      'jq-flex[data-jq] { display:block!important; min-width:0!important; }' +
+      ':is(h1,h2,h3,h4,h5,h6,[role="heading"],#video-title):has(jq-translation[data-jq]) { -webkit-line-clamp:unset!important; }' +
+':has(> jq-translation[data-jq-compact]), :has(> * > jq-translation[data-jq-compact]) { height:auto!important; max-height:none!important; overflow:visible!important; -webkit-line-clamp:unset!important; }' +
+      '[data-jq-reflow="grid"]:has(jq-translation[data-jq-compact]) { height:auto!important; max-height:none!important; grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr))!important; grid-template-rows:none!important; grid-auto-flow:row!important; grid-auto-rows:auto!important; }' +
+      '[data-jq-reflow="grid"]:has(jq-translation[data-jq-compact]) > :has(jq-translation[data-jq-compact]) { height:auto!important; min-height:2em!important; }' +
+      ':has(> [data-jq-reflow="grid"] jq-translation[data-jq-compact]), :has(> * > [data-jq-reflow="grid"] jq-translation[data-jq-compact]) { height:auto!important; max-height:none!important; }' +
+      '[data-jq-overlay]:has(jq-translation[data-jq-compact]) { height:auto!important; max-height:max(80px,calc(100vh - var(--jq-overlay-top) - 8px))!important; overflow-y:auto!important; overflow-x:hidden!important; box-sizing:border-box!important; }' +
+      '[data-jq-float-control]:has(jq-translation[data-jq-compact]) { min-width:min(96px,calc(100vw - 16px))!important; translate:var(--jq-control-shift,0px) 0!important; }' +
+      '[data-jq-flow-expand]:has(jq-translation[data-jq]) { height:auto!important; max-height:none!important; min-height:max-content!important; }' +
+      'jq-reader-ui[data-jq-tip] { all:initial; position:fixed; z-index:2147483647; display:block; box-sizing:border-box; max-width:min(320px,calc(100vw - 16px)); max-height:calc(100vh - 16px); overflow:hidden; overflow-wrap:anywhere; white-space:normal; pointer-events:none; padding:6px 8px; border-radius:4px; background:#222; color:#fff; font:13px/1.45 sans-serif; box-shadow:0 2px 8px #0006; }' +
+      ':is(h1,h2,h3,h4,h5,h6,[role="heading"]):has(jq-translation[data-jq]:not([data-jq-compact])) { height:auto!important; max-height:none!important; overflow:visible!important; }' +
+      ':has(> jq-translation[data-jq]:not([data-jq-compact])), #video-title.ytd-video-renderer:has(jq-translation[data-jq]), a.ytLockupMetadataViewModelTitle:has(jq-translation[data-jq]) { -webkit-line-clamp:unset!important; max-height:none!important; }'
     );
     for (const [index, style] of this.styles) this.paint(index, style);
   }
@@ -941,6 +963,57 @@ function makeRange(node, a, b) {
   return range;
 }
 
+function compactRecord(record) {
+  const { root, lines, controller } = record;
+  for (const line of lines) line.dataset.jqCompact = '';
+  let item = root.parentElement;
+  for (let depth = 0; item && depth < 4 && !item.matches('body,html'); depth++, item = item.parentElement) {
+    const display = getComputedStyle(item).display;
+    if ((display === 'grid' || display === 'inline-grid') && item.children.length > 1 && Array.from(item.children).every(child => child.getBoundingClientRect().width <= 160)) {
+      const container = item;
+      container.dataset.jqReflow = 'grid';
+      controller.signal.addEventListener('abort', () => setTimeout(() => {
+        if (!container.querySelector('jq-translation[data-jq-compact]')) delete container.dataset.jqReflow;
+      }, 0), { once: true });
+      break;
+    }
+  }
+  // Widen isolated narrow floating controls without disturbing normal layout.
+  const control = root.closest('button,[role="button"]');
+  if (control && control.getBoundingClientRect().width < 60 && getComputedStyle(control).translate === 'none') {
+    let floating = control;
+    while (floating && !floating.matches('body,html') && !['absolute','fixed'].includes(getComputedStyle(floating).position)) floating = floating.parentElement;
+    if (floating && !floating.matches('body,html') && floating.getBoundingClientRect().width < 80) {
+      const rect = control.getBoundingClientRect();
+      control.dataset.jqFloatControl = '';
+      control.style.setProperty('--jq-control-shift', Math.min(0, innerWidth - rect.left - 104) + 'px');
+      controller.signal.addEventListener('abort', () => setTimeout(() => {
+        if (!control.querySelector('jq-translation[data-jq-compact]')) {
+          delete control.dataset.jqFloatControl;
+          control.style.removeProperty('--jq-control-shift');
+        }
+      }, 0), { once: true });
+    }
+  }
+  // Keep expanding lists in floating panels reachable.
+  for (let list = root.parentElement, depth = 0; list && depth < 5 && !list.matches('body,html'); depth++, list = list.parentElement) {
+    if (list.children.length < 3) continue;
+    const rect = list.getBoundingClientRect();
+    if (!rect.width || rect.width > innerWidth * 0.75 || rect.top >= innerHeight - 80 || Math.max(rect.bottom, rect.top + list.scrollHeight) <= innerHeight - 8) continue;
+    let overlay = list;
+    while (overlay && !overlay.matches('body,html') && !['absolute', 'fixed'].includes(getComputedStyle(overlay).position)) overlay = overlay.parentElement;
+    if (!overlay || overlay.matches('body,html')) continue;
+    list.dataset.jqOverlay = '';
+    list.style.setProperty('--jq-overlay-top', Math.max(0, rect.top) + 'px');
+    controller.signal.addEventListener('abort', () => setTimeout(() => {
+      if (!list.querySelector('jq-translation[data-jq-compact]')) {
+        delete list.dataset.jqOverlay;
+        list.style.removeProperty('--jq-overlay-top');
+      }
+    }, 0), { once: true });
+    break;
+  }
+}      
 function renderRun(record, run, results, config, markers) {
   const { nodes, chunks, boundaries } = run;
   const translated = chunks.flatMap((chunk, index) => results[index] ? [{ ...chunk, result: results[index] }] : []);
@@ -1153,7 +1226,25 @@ class Reader {
       if (!visible(root)) { this.records.delete(root); return; }
       if (!runs.every(run => run.nodes.every(n => root.contains(n.node) && n.snapshot === n.node.data))) return;
       try {
+        const width = root.getBoundingClientRect().width;
         runs.forEach((run, i) => renderRun(record, run, results[i], this.config, this.markers));
+        if (width > 0 && (width < 96 || (root.clientHeight > 0 && root.scrollHeight > root.clientHeight + 1))) compactRecord(record);
+        // Expand in-flow flex/grid ancestors when translated content outgrows them.
+        let child = root;
+        for (let depth = 0; child.parentElement && depth < 6; depth++) {
+          const parent = child.parentElement;
+          if (parent.matches('body,html')) break;
+          const style = getComputedStyle(parent);
+          if (['absolute', 'fixed'].includes(style.position)) break;
+          if (parent.hasAttribute('data-jq-flow-expand') || (['flex', 'inline-flex', 'grid', 'inline-grid'].includes(style.display) && style.overflowY === 'visible' && child.getBoundingClientRect().height > parent.getBoundingClientRect().height + 2)) {
+            parent.dataset.jqFlowExpand = '';
+            controller.signal.addEventListener('abort', () => setTimeout(() => {
+              if (!parent.querySelector('jq-translation[data-jq]')) delete parent.dataset.jqFlowExpand;
+            }, 0), { once: true });
+          }
+          child = parent;
+        }
+
         this.count += record.lines.length;
       } finally { this.observer.takeRecords(); }
     } catch (error) {
@@ -1382,7 +1473,7 @@ class Panel {
     this.config = config;
     const host = element('jq-reader-ui');
     if (location.hostname === '127.0.0.1' && /^\/[a-f0-9]{32}\/check$/.test(location.pathname)) {
-      host.dataset.version = '1.0.4';
+      host.dataset.version = '1.0.9';
     }
     host.setAttribute('translate', 'no');
     document.documentElement.append(host);
@@ -1427,7 +1518,7 @@ class Panel {
     const logo = element('div', 'logo');
     logo.append(icon('brand'));
     const name = element('div');
-    name.append(element('div', 'title', BRAND), element('div', 'sub', '双语对照阅读 · v1.0.4'));
+    name.append(element('div', 'title', BRAND), element('div', 'sub', '双语对照阅读 · v1.0.9'));
     const identity = element('div', 'identity');
     identity.append(logo, name);
     header.append(identity, action('关闭设置', 'quiet', () => this.close(), 'close'));
@@ -1586,7 +1677,7 @@ function startSentBrige() {
   if (!document.body || window.top !== window || !document.documentElement.matches('html')) return;
   // Keep the installer's temporary navigation tab free of reader UI and requests.
   if (location.hostname === '127.0.0.1' && /^\/[a-f0-9]{32}\/permissions$/.test(location.pathname)) return;
-  console.info('[' + BRAND + '] v1.0.4');
+  console.info('[' + BRAND + '] v1.0.9');
   // Keep the original per-site keys when upgrading an existing script in place.
   const storageKey = 'juqiao:v1:' + location.origin;
   const isChinese = () => hasChineseTitle(document.title, document.documentElement.lang);

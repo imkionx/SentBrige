@@ -125,3 +125,27 @@ test('aborting a page cancels a pending GM request', async () => {
   await assert.rejects(request,{name:'AbortError'});
   assert.ok(aborted);
 });
+test('local translator retries an UnknownError using a fresh session', async () => {
+  let opens = 0, destroyed = 0;
+  const calls = [];
+  const api = client(settings('edge', {}, { underline: false, curves: false, source: 'zh-Hans', target: 'en' }));
+  api.openSession = async () => { const id = ++opens; return { destroy() { destroyed++; }, async translate(value) { calls.push([id, value]); if (id === 1) throw new DOMException('temporary', 'UnknownError'); return 'translated ' + value; } }; };
+  const rows = await api.local(['first', 'second'], 'zh-Hans');
+  assert.deepEqual(rows.map(row => row.text), ['translated first', 'translated second']);
+  assert.equal(opens, 2);
+  assert.equal(destroyed, 1);
+  assert.deepEqual(calls, [[1, 'first'], [2, 'first'], [2, 'second']]);
+});
+test('local retry is bounded and respects cancellation', async () => {
+  let opens = 0;
+  const api = client(settings('edge', {}, { underline: false, curves: false }));
+  api.openSession = async () => { opens++; return { destroy() {}, async translate() { throw new DOMException('failed', 'UnknownError'); } }; };
+  await assert.rejects(api.local(['first'], 'zh-Hans'), { name: 'UnknownError' });
+  assert.equal(opens, 2);
+  const ctrl = new AbortController();
+  let abortOpens = 0;
+  const other = client(settings('edge', {}, { underline: false, curves: false }), ctrl.signal);
+  other.openSession = async () => { abortOpens++; return { async translate() { ctrl.abort(); throw new DOMException('aborted', 'AbortError'); } }; };
+  await assert.rejects(other.local(['first'], 'zh-Hans'), { name: 'AbortError' });
+  assert.equal(abortOpens, 1);
+});
