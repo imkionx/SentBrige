@@ -48,6 +48,7 @@ export class Markers {
     listen(document, 'pointermove', event => {
       if (event.pointerType === 'touch') return;
       this.point = [event.clientX, event.clientY];
+      this.shadowRoots = event.composedPath().filter(node => node instanceof ShadowRoot);
       this.schedule();
     });
     listen(document, 'pointerout', e => { if (!e.relatedTarget) this.clear(); });
@@ -68,6 +69,19 @@ export class Markers {
     this.clear();
     this.config = config;
     this.sheet.replaceSync(
+      // Both rows travel with the original glyph box. The player still owns
+      // its dimensions, opacity, clipping, pause state and animation timeline.
+      '[data-jq-source] { -webkit-text-fill-color:transparent!important; text-shadow:none!important; }' +
+      '[data-jq-source]::before, [data-jq-source]::after { position:absolute!important; pointer-events:none!important;' +
+      ' left:50%!important; transform:translateX(-50%)!important; width:max-content!important; max-width:calc(100% + 3em)!important;' +
+      ' font:inherit!important; font-size:0.53em!important; line-height:1.05!important; white-space:nowrap!important;' +
+      ' overflow:hidden!important; text-overflow:ellipsis!important; -webkit-text-fill-color:currentColor!important;' +
+      ' text-shadow:0 1px 2px #000,0 0 2px #000!important; }' +
+      '[data-jq-source]::before { content:attr(data-jq-source)!important; bottom:50%!important; }' +
+      '[data-jq-source]::after { content:attr(data-jq-target)!important; top:50%!important;' +
+      ' font-family:Arial,"Microsoft YaHei",sans-serif!important; letter-spacing:normal!important;' +
+      ' opacity:0; transition:opacity 100ms linear; }' +
+      '[data-jq-source][data-jq-target]::after { opacity:1; }' +
       'jq-translation[data-jq] { display:block!important; unicode-bidi:isolate!important; white-space:normal!important;' +
       ' text-decoration:none!important; text-transform:none!important; letter-spacing:normal!important;' +
       ' text-indent:0!important; line-height:1.65!important; overflow-wrap:anywhere!important;' +
@@ -75,17 +89,19 @@ export class Markers {
       ' font-size:' + config.size + '%!important; padding:' + config.gap + 'px 0 ' +
       Math.round(config.gap * .85) + 'px!important; }' +
       'jq-flex[data-jq] { display:block!important; min-width:0!important; }' +
+      ':has(> jq-flex[data-jq-bar]), :has(> * > jq-flex[data-jq-bar]) { -webkit-line-clamp:unset!important; }' +
+      'jq-flex[data-jq-bar], jq-translation[data-jq-bar] { white-space:nowrap!important; overflow:hidden!important; text-overflow:ellipsis!important; letter-spacing:normal!important; }' +
+      'jq-translation[data-jq-bar] { line-height:inherit!important; padding:0!important; font-size:min(100%,' + config.size + '%)!important; }' +
       ':is(h1,h2,h3,h4,h5,h6,[role="heading"],#video-title):has(jq-translation[data-jq]) { -webkit-line-clamp:unset!important; }' +
-':has(> jq-translation[data-jq-compact]), :has(> * > jq-translation[data-jq-compact]) { height:auto!important; max-height:none!important; overflow:visible!important; -webkit-line-clamp:unset!important; }' +
+      ':has(> jq-translation[data-jq-compact]), :has(> * > jq-translation[data-jq-compact]) { height:auto!important; max-height:none!important; overflow:visible!important; -webkit-line-clamp:unset!important; }' +
       '[data-jq-reflow="grid"]:has(jq-translation[data-jq-compact]) { height:auto!important; max-height:none!important; grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr))!important; grid-template-rows:none!important; grid-auto-flow:row!important; grid-auto-rows:auto!important; }' +
       '[data-jq-reflow="grid"]:has(jq-translation[data-jq-compact]) > :has(jq-translation[data-jq-compact]) { height:auto!important; min-height:2em!important; }' +
       ':has(> [data-jq-reflow="grid"] jq-translation[data-jq-compact]), :has(> * > [data-jq-reflow="grid"] jq-translation[data-jq-compact]) { height:auto!important; max-height:none!important; }' +
       '[data-jq-overlay]:has(jq-translation[data-jq-compact]) { height:auto!important; max-height:max(80px,calc(100vh - var(--jq-overlay-top) - 8px))!important; overflow-y:auto!important; overflow-x:hidden!important; box-sizing:border-box!important; }' +
       '[data-jq-float-control]:has(jq-translation[data-jq-compact]) { min-width:min(96px,calc(100vw - 16px))!important; translate:var(--jq-control-shift,0px) 0!important; }' +
-      '[data-jq-flow-expand]:has(jq-translation[data-jq]) { height:auto!important; max-height:none!important; min-height:max-content!important; }' +
-      'jq-reader-ui[data-jq-tip] { all:initial; position:fixed; z-index:2147483647; display:block; box-sizing:border-box; max-width:min(320px,calc(100vw - 16px)); max-height:calc(100vh - 16px); overflow:hidden; overflow-wrap:anywhere; white-space:normal; pointer-events:none; padding:6px 8px; border-radius:4px; background:#222; color:#fff; font:13px/1.45 sans-serif; box-shadow:0 2px 8px #0006; }' +
-      ':is(h1,h2,h3,h4,h5,h6,[role="heading"]):has(jq-translation[data-jq]:not([data-jq-compact])) { height:auto!important; max-height:none!important; overflow:visible!important; }' +
-      ':has(> jq-translation[data-jq]:not([data-jq-compact])), #video-title.ytd-video-renderer:has(jq-translation[data-jq]), a.ytLockupMetadataViewModelTitle:has(jq-translation[data-jq]) { -webkit-line-clamp:unset!important; max-height:none!important; }'
+      '[data-jq-flow-expand]:has(jq-translation[data-jq]:not([data-jq-bar])) { height:auto!important; max-height:none!important; min-height:max-content!important; }' +
+      ':is(h1,h2,h3,h4,h5,h6,[role="heading"]):has(jq-translation[data-jq]:not([data-jq-compact],[data-jq-bar])) { height:auto!important; max-height:none!important; overflow:visible!important; }' +
+      ':has(> jq-translation[data-jq]:not([data-jq-compact],[data-jq-bar])), #video-title.ytd-video-renderer:has(jq-translation[data-jq]), a.ytLockupMetadataViewModelTitle:has(jq-translation[data-jq]) { -webkit-line-clamp:unset!important; max-height:none!important; }'
     );
     for (const [index, style] of this.styles) this.paint(index, style);
   }
@@ -142,7 +158,7 @@ export class Markers {
       this.frame = null;
       if (!this.point) return;
       const [x, y] = this.point;
-      const caret = document.caretPositionFromPoint?.(x, y);
+      const caret = document.caretPositionFromPoint?.(x, y, { shadowRoots: this.shadowRoots });
       const node = caret?.offsetNode || document.caretRangeFromPoint?.(x, y)?.startContainer;
       const items = this.byNode.get(node);
       const offset = caret?.offset;
@@ -182,7 +198,7 @@ export class Markers {
 
   clear() {
     this.active?.style.on?.clear();
-    this.active = this.point = null;
+    this.active = this.point = this.shadowRoots = null;
     this.svg.replaceChildren();
   }
 }

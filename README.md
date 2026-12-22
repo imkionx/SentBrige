@@ -1,38 +1,46 @@
 # 句桥 SentBrige
 
-**简体中文** · [English](README.en.md)　|　[安装脚本](https://raw.githubusercontent.com/imkionx/SentBrige/v1.0.9/dist/SentBrige.user.js) · [Windows 安装器](https://github.com/imkionx/SentBrige/releases/download/v1.0.9/SentBrige-Setup-1.0.9.exe) · [全部版本](https://github.com/imkionx/SentBrige/releases)
+**简体中文** · [English](README.en.md)　|　[安装脚本](https://raw.githubusercontent.com/imkionx/SentBrige/v1.0.13/dist/SentBrige.user.js) · [Windows 安装器](https://github.com/imkionx/SentBrige/releases/download/v1.0.13/SentBrige-Setup-1.0.13.exe) · [全部版本](https://github.com/imkionx/SentBrige/releases)
 
-句桥是一款逐句双语阅读的 Tampermonkey 脚本。原文在上，译文在下。比如下面这句英语，`turn` 和 `off` 中间隔了几个词。悬停在“关掉”上，就能同时看到它们。
+句桥是一款用于网页双语阅读的 Tampermonkey 脚本。读文章、看评论或观看带文字弹幕的视频时，原文在上，译文在下。默认使用 Edge 本机翻译，目标语言为简体中文，可在设置中切换语言和翻译服务。
 
-SentBrige puts each translation below its original sentence. Hover over a phrase in either language to see which words go together.
+SentBrige is a Tampermonkey userscript for reading articles, comments and supported live video overlays in two languages. It places each translation below the original and uses on-device translation in Edge by default. [Read the English guide →](README.en.md)
+
+**试着读下面这句。** 英语里的 `turn` 和 `off` 被其他词隔开，中文只用了“关掉”两个字。两边对应的词组有相同颜色的下划线。指向“关掉”，就能看到两条曲线分别连到 `turn` 和 `off`。
 
 ![句桥演示。悬停在 off 上时，turn 和 off 同时高亮，两条曲线连向“关掉”](docs/preview.png)
 
-**离线试用**　下载并解压 [完整包](https://github.com/imkionx/SentBrige/releases/download/v1.0.9/SentBrige-1.0.9.zip)，用桌面浏览器打开 `SentBrige/docs/demo.html`。悬停在 `off` 或“关掉”上，再点“追加段落”。[示例页](docs/demo.html)直接运行发布脚本，使用固定的英中译文和词组数据，无需联网或安装扩展。
+**离线试用**　下载并解压 [完整包](https://github.com/imkionx/SentBrige/releases/download/v1.0.13/SentBrige-1.0.13.zip)，用桌面浏览器打开 `SentBrige/docs/demo.html`。悬停在 `off` 或“关掉”上，再点“追加段落”。[示例页](docs/demo.html)直接运行发布脚本，使用固定的英中译文和词组数据，无需联网或安装扩展。
 
-## v1.0.9 有什么变化
+## 从 v1.0.9 升级到 v1.0.13
 
-- **视频标题与摘要**　YouTube 视频卡片和常见的限行摘要在插入译文后会尝试展开，方便直接读完两行文字。未翻译的标题保留原来的行数限制。
-- **导航与浮动菜单**　窄导航会尝试换行重排，靠近屏幕右侧的窄悬浮按钮会向内调整。菜单过长时，可以在菜单内滚动到最后一项。
-- **本机翻译恢复**　Edge 内置翻译遇到 `UnknownError` 时，句桥会新建会话，将失败的内容重试一次。关闭翻译会取消任务。详见[更新日志](CHANGELOG.md)。
+- **实时双排弹幕**　对支持的文字弹幕，句桥会在播放器准备弹幕时优先请求翻译，保持原有轨迹和尺寸。播放器复用同一条弹幕的位置时，旧译文会立即清除。
+- **修复刷新后导航消失的问题**　开启翻译刷新页面时，句桥会等待带有服务端渲染标记的区域完成初始化。固定导航保持双排，长译文不再挤开相邻按钮。
+- **兼容油猴隔离环境**　即使浏览器没有提供组件注册表，也能继续扫描后面的正文。
+- **评论和回复也能双排阅读**　句桥现在能进入多层开放式网页组件，翻译其中的可见文字。新加载的回复和修改过的评论也会更新译文。
+- **保留页面交互**　译文直接显示在原文下方，词组仍可双向连线。编辑框和标明禁止翻译的区域继续跳过。详见[更新日志](CHANGELOG.md)。
 
 ## 安装与启用
+
+已有篡改猴时，直接安装单文件脚本即可。首次使用 Windows 安装向导时，浏览器仍会要求你确认扩展及脚本的安装。两种方式安装的是同一份脚本，任选一种即可。
 
 ### 已有篡改猴
 
 1. 在 [Tampermonkey（篡改猴）](https://www.tampermonkey.net/) 扩展详情中允许用户脚本，并授予要阅读的网站访问权限。
-2. 打开 [SentBrige.user.js v1.0.9](https://raw.githubusercontent.com/imkionx/SentBrige/v1.0.9/dist/SentBrige.user.js)，核对名称和版本后确认安装。若只看到文本或下载提示，在篡改猴管理面板新建脚本，用[完整源码](dist/SentBrige.user.js)替换模板，按 `Ctrl+S` 保存。
+2. 打开 [SentBrige.user.js v1.0.13](https://raw.githubusercontent.com/imkionx/SentBrige/v1.0.13/dist/SentBrige.user.js)，核对名称和版本后确认安装。若只看到文本或下载提示，在篡改猴管理面板新建脚本，用[完整源码](dist/SentBrige.user.js)替换模板，按 `Ctrl+S` 保存。
 3. 刷新英文标题的网页，点击右下角紫色图标。可在「翻译设置」中调整目标语言、接口和样式，点击「保存并应用」。
 
 ### Windows 安装向导
 
-下载 [SentBrige-Setup-1.0.9.exe](https://github.com/imkionx/SentBrige/releases/download/v1.0.9/SentBrige-Setup-1.0.9.exe)。安装器未签名，可先对照 [SHA-256 校验值](https://github.com/imkionx/SentBrige/releases/download/v1.0.9/SHA256SUMS-1.0.9.txt)核验文件。默认选择 Edge，也可选 Chrome 或指定兼容的 Chromium 浏览器。在浏览器中确认添加篡改猴、允许用户脚本并确认安装或更新句桥。点击「验证版本」，看到成功提示后点击「完成安装」退出。详见[安装向导与常见问题](docs/installer.md)。
+下载 [SentBrige-Setup-1.0.13.exe](https://github.com/imkionx/SentBrige/releases/download/v1.0.13/SentBrige-Setup-1.0.13.exe)。安装器未签名，可先对照 [SHA-256 校验值](https://github.com/imkionx/SentBrige/releases/download/v1.0.13/SHA256SUMS-1.0.13.txt)核验文件。默认选择 Edge，也可选 Chrome 或指定兼容的 Chromium 浏览器。在浏览器中确认添加篡改猴、允许用户脚本并确认安装或更新句桥。点击「验证版本」，看到成功提示后点击「完成安装」退出。详见[安装向导与常见问题](docs/installer.md)。
 
 **已安装句桥 SentBrige**　打开上方的脚本安装链接，或在向导中选择“安装或更新”。在篡改猴中确认更新并刷新网页，在句桥面板顶部核对版本。若仍显示旧版本，请检查浏览器使用的个人资料和脚本列表。
 
 **从 v1.0.3 或更早版本升级**　脚本已更名为「句桥 SentBrige」。建议先备份，再在篡改猴中打开原脚本，用[新版源码](dist/SentBrige.user.js)全文替换并保存。新版沿用旧版的站点设置键。如果安装后列表里出现两个版本，请停用旧版，避免重复翻译。
 
 ### 第一次阅读
+
+**看双语弹幕**　打开一个带中文弹幕的视频，开启播放器弹幕和句桥的「本站中文页双语」，将目标语言改为「英语」并保存。支持的文字弹幕会显示两行，移动时保持同步。绘制在 Canvas 上或直接嵌入视频画面的文字无法读取。[了解弹幕适用范围](docs/usage.md#实时弹幕)
 
 **翻译开关**　刷新普通 HTTP 或 HTTPS 网页即可使用。非中文标题页默认开启。中文标题页首次默认关闭，点击右下角的紫色图标，开启“本站中文页双语”。**手动开启一次，刷新、重开浏览器和访问本站其他中文标题页都会保持开启，直到手动关闭。** 两类页面的开关分别记忆，不同协议、域名或端口各自保存。升级会保留已有的普通页面开关。
 
@@ -62,7 +70,7 @@ SentBrige puts each translation below its original sentence. Hover over a phrase
 
 ## 适用范围
 
-建议在近期桌面版 Edge 上阅读普通 HTML 网页。默认跳过隐藏内容、编辑区、表单输入、代码块、明确禁止翻译的元素及嵌入框架。无法读取图片、画布或组件内部 Shadow DOM 的文字。固定高度和频繁重绘的页面可能出现截断、错位。详见 [兼容性与排障](docs/usage.md#兼容性与排障)。
+建议在近期桌面版 Edge 上阅读普通 HTML 网页。默认跳过隐藏内容、编辑区、表单输入、代码块、明确禁止翻译的元素及嵌入框架。支持开放式 Shadow DOM，无法读取图片、画布或封闭式 Shadow DOM 中的文字。固定高度和频繁重绘的页面可能出现截断、错位。详见 [兼容性与排障](docs/usage.md#兼容性与排障)。
 
 ## 本地构建
 

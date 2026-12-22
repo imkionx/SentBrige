@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         句桥 SentBrige
 // @namespace    urn:sentbrige:bilingual-reader
-// @version      1.0.9
+// @version      1.0.13
 // @description  逐句双语排版、同色词组下划线与悬停连线。默认自动翻译，中文标题页手动开启。
 // @description:en Sentence pairs, color-coded phrases and hover links. On-device translation by default.
 // @license      MIT
@@ -593,7 +593,7 @@ class TranslationQueue {
     this.cache.clear();
   }
 
-  async get(text, hint, signal) {
+  async get(text, hint, signal, live = false) {
     const c = this.config;
     const from = c.source === 'auto' ? await this.client.detect(text, hint) : c.source;
     if (signal.aborted || this.signal.aborted || this.stopped) throw aborted();
@@ -614,6 +614,17 @@ class TranslationQueue {
       if (!this.timer) this.timer = setTimeout(() => this.pump(), 18);
     }
     job.subscribers.add(signal);
+    // Moving comments have only a few seconds on screen. Keep their arrival
+    // order and share the usual cache, rate limits and in-flight requests.
+    if (live && !job.live) {
+      job.live = true;
+      const index = this.waiting.indexOf(job);
+      const first = this.waiting.findIndex(item => !item.live);
+      if (first >= 0 && index > first) {
+        this.waiting.splice(index, 1);
+        this.waiting.splice(first, 0, job);
+      }
+    }
     return job.promise;
   }
 
@@ -720,6 +731,7 @@ class Markers {
     listen(document, 'pointermove', event => {
       if (event.pointerType === 'touch') return;
       this.point = [event.clientX, event.clientY];
+      this.shadowRoots = event.composedPath().filter(node => node instanceof ShadowRoot);
       this.schedule();
     });
     listen(document, 'pointerout', e => { if (!e.relatedTarget) this.clear(); });
@@ -740,6 +752,19 @@ class Markers {
     this.clear();
     this.config = config;
     this.sheet.replaceSync(
+      // Both rows travel with the original glyph box. The player still owns
+      // its dimensions, opacity, clipping, pause state and animation timeline.
+      '[data-jq-source] { -webkit-text-fill-color:transparent!important; text-shadow:none!important; }' +
+      '[data-jq-source]::before, [data-jq-source]::after { position:absolute!important; pointer-events:none!important;' +
+      ' left:50%!important; transform:translateX(-50%)!important; width:max-content!important; max-width:calc(100% + 3em)!important;' +
+      ' font:inherit!important; font-size:0.53em!important; line-height:1.05!important; white-space:nowrap!important;' +
+      ' overflow:hidden!important; text-overflow:ellipsis!important; -webkit-text-fill-color:currentColor!important;' +
+      ' text-shadow:0 1px 2px #000,0 0 2px #000!important; }' +
+      '[data-jq-source]::before { content:attr(data-jq-source)!important; bottom:50%!important; }' +
+      '[data-jq-source]::after { content:attr(data-jq-target)!important; top:50%!important;' +
+      ' font-family:Arial,"Microsoft YaHei",sans-serif!important; letter-spacing:normal!important;' +
+      ' opacity:0; transition:opacity 100ms linear; }' +
+      '[data-jq-source][data-jq-target]::after { opacity:1; }' +
       'jq-translation[data-jq] { display:block!important; unicode-bidi:isolate!important; white-space:normal!important;' +
       ' text-decoration:none!important; text-transform:none!important; letter-spacing:normal!important;' +
       ' text-indent:0!important; line-height:1.65!important; overflow-wrap:anywhere!important;' +
@@ -747,17 +772,19 @@ class Markers {
       ' font-size:' + config.size + '%!important; padding:' + config.gap + 'px 0 ' +
       Math.round(config.gap * .85) + 'px!important; }' +
       'jq-flex[data-jq] { display:block!important; min-width:0!important; }' +
+      ':has(> jq-flex[data-jq-bar]), :has(> * > jq-flex[data-jq-bar]) { -webkit-line-clamp:unset!important; }' +
+      'jq-flex[data-jq-bar], jq-translation[data-jq-bar] { white-space:nowrap!important; overflow:hidden!important; text-overflow:ellipsis!important; letter-spacing:normal!important; }' +
+      'jq-translation[data-jq-bar] { line-height:inherit!important; padding:0!important; font-size:min(100%,' + config.size + '%)!important; }' +
       ':is(h1,h2,h3,h4,h5,h6,[role="heading"],#video-title):has(jq-translation[data-jq]) { -webkit-line-clamp:unset!important; }' +
-':has(> jq-translation[data-jq-compact]), :has(> * > jq-translation[data-jq-compact]) { height:auto!important; max-height:none!important; overflow:visible!important; -webkit-line-clamp:unset!important; }' +
+      ':has(> jq-translation[data-jq-compact]), :has(> * > jq-translation[data-jq-compact]) { height:auto!important; max-height:none!important; overflow:visible!important; -webkit-line-clamp:unset!important; }' +
       '[data-jq-reflow="grid"]:has(jq-translation[data-jq-compact]) { height:auto!important; max-height:none!important; grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr))!important; grid-template-rows:none!important; grid-auto-flow:row!important; grid-auto-rows:auto!important; }' +
       '[data-jq-reflow="grid"]:has(jq-translation[data-jq-compact]) > :has(jq-translation[data-jq-compact]) { height:auto!important; min-height:2em!important; }' +
       ':has(> [data-jq-reflow="grid"] jq-translation[data-jq-compact]), :has(> * > [data-jq-reflow="grid"] jq-translation[data-jq-compact]) { height:auto!important; max-height:none!important; }' +
       '[data-jq-overlay]:has(jq-translation[data-jq-compact]) { height:auto!important; max-height:max(80px,calc(100vh - var(--jq-overlay-top) - 8px))!important; overflow-y:auto!important; overflow-x:hidden!important; box-sizing:border-box!important; }' +
       '[data-jq-float-control]:has(jq-translation[data-jq-compact]) { min-width:min(96px,calc(100vw - 16px))!important; translate:var(--jq-control-shift,0px) 0!important; }' +
-      '[data-jq-flow-expand]:has(jq-translation[data-jq]) { height:auto!important; max-height:none!important; min-height:max-content!important; }' +
-      'jq-reader-ui[data-jq-tip] { all:initial; position:fixed; z-index:2147483647; display:block; box-sizing:border-box; max-width:min(320px,calc(100vw - 16px)); max-height:calc(100vh - 16px); overflow:hidden; overflow-wrap:anywhere; white-space:normal; pointer-events:none; padding:6px 8px; border-radius:4px; background:#222; color:#fff; font:13px/1.45 sans-serif; box-shadow:0 2px 8px #0006; }' +
-      ':is(h1,h2,h3,h4,h5,h6,[role="heading"]):has(jq-translation[data-jq]:not([data-jq-compact])) { height:auto!important; max-height:none!important; overflow:visible!important; }' +
-      ':has(> jq-translation[data-jq]:not([data-jq-compact])), #video-title.ytd-video-renderer:has(jq-translation[data-jq]), a.ytLockupMetadataViewModelTitle:has(jq-translation[data-jq]) { -webkit-line-clamp:unset!important; max-height:none!important; }'
+      '[data-jq-flow-expand]:has(jq-translation[data-jq]:not([data-jq-bar])) { height:auto!important; max-height:none!important; min-height:max-content!important; }' +
+      ':is(h1,h2,h3,h4,h5,h6,[role="heading"]):has(jq-translation[data-jq]:not([data-jq-compact],[data-jq-bar])) { height:auto!important; max-height:none!important; overflow:visible!important; }' +
+      ':has(> jq-translation[data-jq]:not([data-jq-compact],[data-jq-bar])), #video-title.ytd-video-renderer:has(jq-translation[data-jq]), a.ytLockupMetadataViewModelTitle:has(jq-translation[data-jq]) { -webkit-line-clamp:unset!important; max-height:none!important; }'
     );
     for (const [index, style] of this.styles) this.paint(index, style);
   }
@@ -814,7 +841,7 @@ class Markers {
       this.frame = null;
       if (!this.point) return;
       const [x, y] = this.point;
-      const caret = document.caretPositionFromPoint?.(x, y);
+      const caret = document.caretPositionFromPoint?.(x, y, { shadowRoots: this.shadowRoots });
       const node = caret?.offsetNode || document.caretRangeFromPoint?.(x, y)?.startContainer;
       const items = this.byNode.get(node);
       const offset = caret?.offset;
@@ -854,7 +881,7 @@ class Markers {
 
   clear() {
     this.active?.style.on?.clear();
-    this.active = this.point = null;
+    this.active = this.point = this.shadowRoots = null;
     this.svg.replaceChildren();
   }
 }
@@ -866,6 +893,37 @@ const OMIT = 'script,style,template,noscript,svg,math,canvas,video,audio,iframe,
 const isLayout = display => /^(?:inline-)?(?:flex|grid)$/.test(display);
 const isInline = display => display === 'inline' || display === 'contents' || display === 'ruby';
 const HEADING = 'h1,h2,h3,h4,h5,h6,[role="heading"]';
+const BAR = 'nav,header,footer,[role="navigation"],[role="menubar"],[role="toolbar"],[role="tablist"]';
+const CONTROL = 'a,button,[role="button"],[role="menuitem"],[role="tab"]';
+const SSR = '[data-server-rendered]:not([data-server-rendered="false"])';
+const LIVE = '[role="comment"],[aria-live="polite"],[aria-live="assertive"]';
+const REVEAL_EVENTS = ['animationend', 'animationcancel', 'transitionend', 'toggle', 'contentvisibilityautostatechange'];
+const OBSERVE = {
+  subtree: true, childList: true, characterData: true, attributes: true,
+  attributeFilter: ['class', 'style', 'lang', 'hidden', 'open', 'role', 'aria-live', 'aria-hidden', 'translate', 'inert', 'contenteditable', 'data-server-rendered']
+};
+
+// Selectors and contains() stop at a shadow boundary. Inherit exclusions
+// and language from hosts without combining sentences from different trees.
+function hostOf(node) {
+  const scope = node.getRootNode();
+  return scope instanceof ShadowRoot ? scope.host : null;
+}
+
+function closestAcross(el, selector) {
+  for (let n = el; n; n = hostOf(n)) {
+    const match = n.closest(selector);
+    if (match) return match;
+  }
+}
+
+function containsAcross(el, node) {
+  for (let n = node; n; n = hostOf(n)) if (el.contains(n)) return true;
+  return false;
+}
+
+const asElement = node => node instanceof ShadowRoot ? node.host : node;
+const outerParent = el => el.parentElement || hostOf(el);
 
 // An animated title can consist of block lines containing inline-block words.
 // Only combine presentation markup. Keep controls and separate layout items independent.
@@ -891,7 +949,7 @@ function clipped(style) {
 }
 
 function visible(el) {
-  if (!el?.isConnected || el.closest(OMIT) || el.isContentEditable) return false;
+  if (!el?.isConnected || closestAcross(el, OMIT) || el.isContentEditable) return false;
   // aria-hidden affects assistive technology, not the visual rendering of a node.
   const style = getComputedStyle(el);
   if (clipped(style)) return false;
@@ -899,14 +957,14 @@ function visible(el) {
     // IntersectionObserver will wake off-screen content-visibility:auto sections.
     return el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
   }
-  for (let n = el; n; n = n.parentElement) {
+  for (let n = el; n; n = outerParent(n)) {
     const style = getComputedStyle(n);
     if (style.display === 'none' || style.visibility !== 'visible' || style.opacity === '0') return false;
   }
   return true;
 }
 
-function collect(record) {
+function collect(record, reader) {
   const { root } = record;
   const runs = [];
   const layout = isLayout(getComputedStyle(root).display);
@@ -915,25 +973,36 @@ function collect(record) {
   let raw = '', nodes = [];
   function flush() {
     if (raw.trim()) {
-      const hint = nodes[0].node.parentElement.closest('[lang]')?.lang || document.documentElement.lang;
+      const hint = closestAcross(nodes[0].node.parentElement || root, '[lang]')?.lang || document.documentElement.lang;
       const { text, boundaries } = normalizeRun(raw, preserve);
-      const chunks = sentences(text, languageTag(hint));
+      let chunks = sentences(text, languageTag(hint));
+      // Punctuation within a single menu label must not create extra rows.
+      if (record.bar && chunks.length > 1 && text.length <= 1100) {
+        const start = text.search(/\S/);
+        chunks = [{ start, end: text.trimEnd().length, text: text.trim() }];
+      }
       if (chunks.length) runs.push({ nodes, chunks, boundaries, hint, layout });
     }
     raw = '';
     nodes = [];
   }
   function walk(parent) {
+    // A slot's fallback is hidden while it has assigned nodes.
+    if (parent instanceof HTMLSlotElement && parent.assignedNodes().length) return;
     for (const child of parent.childNodes) {
+      // Unassigned light DOM is not rendered.
+      if (parent.shadowRoot && !child.assignedSlot) continue;
       if (child.nodeType === 3) {
         if (!child.data) continue;
         const start = raw.length;
         raw += child.data;
         nodes.push({ node: child, start, end: raw.length, snapshot: child.data });
         if (layout) flush();
+      } else if (child.nodeType === 1 && parent instanceof ShadowRoot) {
+        flush(); // Element children have their own records in this tree.
       } else if (child.nodeType === 1) {
         if (title && child.localName === 'br') { raw += ' '; continue; }
-        if (child.matches(OMIT + ',br,hr,img') || layout) { flush(); continue; }
+        if (child.matches(OMIT + ',br,hr,img') || layout || (child.matches(SSR) && reader.deferMount(child))) { flush(); continue; }
         const display = getComputedStyle(child).display;
         if (!title && !isInline(display)) { flush(); continue; }
         if (!visible(child)) {
@@ -945,13 +1014,20 @@ function collect(record) {
         // original words so hover ranges survive line breaks and nested spans.
         const block = title && !display.startsWith('inline') && !isInline(display);
         if (block) raw += ' ';
+        const control = record.bar && child.matches(CONTROL);
+        if (control) flush();
         walk(child);
+        if (control) flush();
         if (block) raw += ' ';
       }
     }
   }
   walk(root);
   flush();
+  if (root.shadowRoot) {
+    walk(root.shadowRoot);
+    flush();
+  }
   if (title && runs.length === 1) runs[0].title = true;
   return runs;
 }
@@ -961,6 +1037,68 @@ function makeRange(node, a, b) {
   range.setStart(node, a);
   range.setEnd(node, b);
   return range;
+}
+
+// A toolbar that floats over the page cannot push the following content down.
+// Detect groups of controls, not all fixed elements (dialogs and side panels
+// need their own scrolling, and an isolated floating button can still widen).
+function pinnedBar(root) {
+  let group = false, navigation = false;
+  for (let el = root; el && !el.matches('body,html'); el = outerParent(el)) {
+    if (el.matches('dialog,[role="dialog"],[aria-modal="true"]')) return false;
+    const style = getComputedStyle(el);
+    if (el.matches(BAR)) navigation = true;
+    if (el.childElementCount >= 2 && (isLayout(style.display) || el.matches('ul,ol') ||
+        el.firstElementChild.matches(CONTROL))) group = true;
+    if (style.position !== 'fixed' && style.position !== 'sticky') continue;
+    if (!group && !navigation) return false;
+    const box = el.getBoundingClientRect();
+    return box.width >= Math.min(innerWidth / 2, 480) &&
+      (box.height < innerHeight * .75 || el.matches(BAR) ||
+       !!el.querySelector('[data-jq-reflow]'));
+  }
+  return false;
+}
+
+// Measure the unmodified label. Both rows share its content box, even when
+// the site's original line-height fills the whole button.
+function barMetrics(root, inline = false) {
+  const style = getComputedStyle(root);
+  const box = root.getBoundingClientRect();
+  const height = inline && parseFloat(style.lineHeight) ||
+    (root.clientHeight || box.height) - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+  const width = (root.clientWidth || box.width) - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  const font = parseFloat(style.fontSize);
+  const row = Math.min(font * 1.2, height > 0 ? height / 2 : font);
+  return { row, font: Math.min(font, row), width: Math.max(0, width) };
+}
+
+// Keep inline formatting and listeners intact. A label can span several text
+// nodes, or be one of several inline links sharing a single block.
+function wrapLabel(record, nodes) {
+  let first = nodes[0].node, last = nodes.at(-1).node;
+  while (!first.parentNode.contains(last)) first = first.parentNode;
+  while (last.parentNode !== first.parentNode) last = last.parentNode;
+  const wrapper = document.createElement('jq-flex');
+  wrapper.dataset.jq = '';
+  if (record.bar) {
+    const control = first.parentElement?.closest(CONTROL);
+    const inline = control && record.root.contains(control) && isInline(getComputedStyle(control).display);
+    const { row, font, width } = inline ? barMetrics(control, true) : record.bar;
+    wrapper.dataset.jqBar = '';
+    // A percentage max-width is ignored during intrinsic sizing of flex items.
+    // Keep long translations from pushing neighbouring links out of the bar.
+    wrapper.style.cssText = `line-height:${row}px;font-size:${font}px;max-width:${width}px`;
+    if (inline) {
+      wrapper.style.setProperty('display', 'inline-block', 'important');
+      wrapper.style.verticalAlign = 'middle';
+    }
+  }
+  first.before(wrapper);
+  const stop = last.nextSibling;
+  while (wrapper.nextSibling !== stop) wrapper.append(wrapper.nextSibling);
+  record.wrappers.push(wrapper);
+  return wrapper;
 }
 
 function compactRecord(record) {
@@ -1018,13 +1156,7 @@ function renderRun(record, run, results, config, markers) {
   const { nodes, chunks, boundaries } = run;
   const translated = chunks.flatMap((chunk, index) => results[index] ? [{ ...chunk, result: results[index] }] : []);
   if (!translated.length) return;
-  if (run.layout) {
-    const wrapper = document.createElement('jq-flex');
-    wrapper.dataset.jq = '';
-    nodes[0].node.before(wrapper);
-    wrapper.append(nodes[0].node);
-    record.wrappers.push(wrapper);
-  }
+  const wrapper = run.layout || record.bar ? wrapLabel(record, nodes) : null;
   // Split only at sentence ends. Keep existing Text objects for the left-hand fragments.
   const pieces = [];
   const cuts = translated.map(chunk => boundaries[chunk.end]);
@@ -1058,16 +1190,27 @@ function renderRun(record, run, results, config, markers) {
     const end = boundaries[chunk.end];
     const piece = pieces.find(p => p.start < end && end <= p.end);
     let ref = piece.node;
-    while (ref.parentElement !== record.root && ref.parentElement.localName !== 'jq-flex' &&
+    while (ref.parentElement && ref.parentElement !== record.root && ref.parentElement.localName !== 'jq-flex' &&
            !ref.nextSibling && ref.parentElement.parentElement) ref = ref.parentElement;
     const line = document.createElement('jq-translation');
     line.dataset.jq = '';
+    if (record.bar) line.dataset.jqBar = '';
     line.setAttribute('translate', 'no');
     line.lang = config.target;
     line.dir = 'auto';
     const text = document.createTextNode(chunk.result.text);
     line.append(text);
-    if (run.title && chunk.end === chunks.at(-1).end) record.root.append(line);
+    if (record.bar) {
+      wrapper.append(line);
+      // Condense moderately long translations before falling back to ellipsis.
+      const width = line.clientWidth;
+      if (width && line.scrollWidth > width + 1) {
+        const scale = Math.max(.75, width / (line.scrollWidth + 1));
+        line.style.width = 100 / scale + '%';
+        line.style.transformOrigin = getComputedStyle(wrapper).direction === 'rtl' ? 'right' : 'left';
+        line.style.transform = `scaleX(${scale})`;
+      }
+    } else if (run.title && chunk.end === chunks.at(-1).end && record.root.contains(ref)) record.root.append(line);
     else ref.after(line);
     record.lines.push(line);
     chunk.result.groups.forEach((group, index) => {
@@ -1117,26 +1260,33 @@ class Reader {
       }
     }, { rootMargin: '260px 0px' });
     this.observer = new MutationObserver(changes => this.changed(changes));
-    this.observer.observe(document.documentElement, {
-      subtree: true, childList: true, characterData: true, attributes: true,
-      attributeFilter: ['class', 'style', 'lang', 'hidden', 'open', 'aria-hidden', 'translate', 'inert', 'contenteditable']
-    });
+    this.observer.observe(document.documentElement, OBSERVE);
+    this.shadows = new Set();
+    this.upgrading = new WeakSet();
+    this.unresolved = new Map();
+    this.mountTimers = new Map();
+    this.staticRoots = new WeakSet();
+    this.live = new Map();
     // CSS can reveal text without mutating a DOM attribute. Revisit just the
     // affected subtree, including a partially collected parent sentence.
-    const reveal = event => {
+    this.reveal = event => {
       if (event.type === 'transitionend' && !['opacity', 'visibility', 'display', 'content-visibility'].includes(event.propertyName)) return;
       const el = event.target;
       if (!(el instanceof Element) || !visible(el)) return;
       for (let n = el; n; n = n.parentElement) this.recheck(n);
       this.scan(el);
     };
-    for (const type of ['animationend', 'animationcancel', 'transitionend', 'toggle', 'contentvisibilityautostatechange']) {
-      document.addEventListener(type, reveal, { capture: true, signal });
+    for (const type of REVEAL_EVENTS) {
+      document.addEventListener(type, this.reveal, { capture: true, signal });
     }
     window.addEventListener('resize', () => {
       clearTimeout(this.resizeTimer);
       this.resizeTimer = setTimeout(() => {
-        for (const root of this.records.keys()) this.recheck(root);
+        for (const [root, record] of this.records) {
+          this.recheck(root);
+          if (record.bar) this.dirty.add(root);
+        }
+        if (this.dirty.size) this.scheduleFlush();
         this.scan(document.body);
       }, 200);
     }, { signal });
@@ -1163,8 +1313,126 @@ class Reader {
     return true;
   }
 
+  clearLive(el) {
+    const job = this.live.get(el);
+    if (!job) return;
+    job.controller.abort();
+    this.live.delete(el);
+    delete el.dataset.jqSource;
+    delete el.dataset.jqTarget;
+  }
+
+  // Players measure and recycle these nodes. Never split their text, append
+  // children or adjust the player's transforms. Start during hidden preroll.
+  liveComment(el) {
+    if (!el.matches(LIVE) || el.childElementCount || !el.isConnected ||
+        closestAcross(el, OMIT) || this.deferMount(el)) {
+      this.clearLive(el);
+      return false;
+    }
+    const style = getComputedStyle(el);
+    if (clipped(style) || !['absolute', 'fixed'].includes(style.position) || style.pointerEvents !== 'none' ||
+        !['pre', 'nowrap'].includes(style.whiteSpace)) {
+      this.clearLive(el);
+      return false;
+    }
+    const text = el.textContent.trim();
+    if (this.live.get(el)?.text === text) return true;
+    this.clearLive(el);
+    if (!/\p{L}/u.test(text) || text.length > 500 || this.error || style.display === 'none' ||
+        (el.checkVisibility && !el.checkVisibility({ checkVisibilityCSS:true }))) return true;
+    const scope = el.getRootNode();
+    if (scope instanceof ShadowRoot && !scope.adoptedStyleSheets.includes(this.markers.sheet)) {
+      scope.adoptedStyleSheets = [...scope.adoptedStyleSheets, this.markers.sheet];
+    }
+    const job = { text, controller:new AbortController() };
+    this.live.set(el, job);
+    el.dataset.jqSource = text;
+    const hint = closestAcross(el, '[lang]')?.lang || document.documentElement.lang;
+    this.queue.get(text, hint, job.controller.signal, true).then(result => {
+      if (this.live.get(el) !== job || !el.isConnected || el.textContent.trim() !== text) return;
+      if (result) el.dataset.jqTarget = result.text;
+      else delete el.dataset.jqSource;
+    }, () => {
+      if (this.live.get(el) === job) this.clearLive(el);
+    });
+    return true;
+  }
+
+  // During hydration the site walks the original siblings to bind controls.
+  // Even a single added node can break that walk, well after window.load.
+  deferMount(el) {
+    let root = closestAcross(el, SSR);
+    while (root && this.staticRoots.has(root)) root = closestAcross(outerParent(root), SSR);
+    if (!root) return false;
+    if (!this.mountTimers.has(root)) {
+      // Static exports can retain the server marker indefinitely.
+      this.mountTimers.set(root, setTimeout(() => {
+        this.mountTimers.delete(root);
+        this.staticRoots.add(root);
+        if (!root.isConnected) return;
+        // An inline island may belong to an already translated sentence.
+        const owner = rootOf(root);
+        if (this.records.has(owner)) {
+          this.dirty.add(owner);
+          this.scheduleFlush();
+        }
+        this.scan(root);
+      }, 10000));
+    }
+    return true;
+  }
+
+  awaitUpgrade(el) {
+    if (this.upgrading.has(el)) return;
+    this.upgrading.add(el);
+    if (globalThis.customElements?.whenDefined) {
+      const reader = new WeakRef(this), host = new WeakRef(el);
+      customElements.whenDefined(el.localName).then(() => reader.deref()?.scan(host.deref()), () => {});
+      return;
+    }
+    // Chromium isolated worlds can expose a null customElements registry.
+    // Recheck only unresolved hosts in short batches during initial loading.
+    this.unresolved.set(el, performance.now() + 5000);
+    if (!this.upgradeTimer) this.upgradeTimer = setTimeout(() => this.checkUpgrades(), 250);
+  }
+
+  checkUpgrades() {
+    this.upgradeTimer = null;
+    const now = performance.now();
+    for (const [el, deadline] of this.unresolved) {
+      if (el.isConnected && el.shadowRoot) this.scan(el);
+      else if (el.isConnected && now < deadline) continue;
+      this.unresolved.delete(el);
+    }
+    if (this.unresolved.size) this.upgradeTimer = setTimeout(() => this.checkUpgrades(), 500);
+  }
+
+  discover(el) {
+    const scope = el.shadowRoot;
+    if (!scope) {
+      // Upgrading a custom element can create a shadow tree without a DOM mutation.
+      if (el.localName.includes('-') && !el.matches(':defined')) this.awaitUpgrade(el);
+      return;
+    }
+    if (!this.shadows.has(scope)) {
+      this.shadows.add(scope);
+      this.observer.observe(scope, OBSERVE);
+      for (const type of REVEAL_EVENTS) scope.addEventListener(type, this.reveal, true);
+    }
+    this.scan(scope);
+  }
+
+  release(scope) {
+    this.shadows.delete(scope);
+    for (const type of REVEAL_EVENTS) scope.removeEventListener(type, this.reveal, true);
+    if (scope.adoptedStyleSheets.includes(this.markers.sheet)) {
+      scope.adoptedStyleSheets = scope.adoptedStyleSheets.filter(s => s !== this.markers.sheet);
+    }
+  }
+
   scan(container) {
-    if (!container?.isConnected || container.closest(OMIT)) return;
+    if (!container?.isConnected || this.controller.signal.aborted || closestAcross(asElement(container), OMIT)) return;
     this.scans.add(container);
     if (!this.scanTimer) this.scanTimer = setTimeout(() => this.step(), 0);
   }
@@ -1177,6 +1445,16 @@ class Reader {
     }
   }
 
+  // Class and style changes already schedule a subtree scan. Reuse that
+  // walk when a site pins or releases an existing menu during scrolling.
+  recheckBar(el) {
+    const record = this.records.get(el);
+    if (record?.started && !this.dirty.has(el) && !!record.bar !== pinnedBar(el)) {
+      this.dirty.add(el);
+      this.scheduleFlush();
+    }
+  }
+
   step() {
     this.scanTimer = null;
     const deadline = performance.now() + 7;
@@ -1185,13 +1463,21 @@ class Reader {
         const parent = this.scans.values().next().value;
         if (!parent) return;
         this.scans.delete(parent);
-        if (!parent.isConnected || parent.closest(OMIT)) continue;
+        if (!parent.isConnected || closestAcross(asElement(parent), OMIT)) continue;
+        if (parent instanceof Element) {
+          if (parent.matches(LIVE) && this.liveComment(parent)) continue;
+          this.recheckBar(parent);
+          this.discover(parent);
+        }
         this.walker = document.createTreeWalker(parent, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
-          acceptNode(node) {
+          acceptNode: node => {
             if (node.nodeType === 1) {
               if (node.matches(OMIT)) return NodeFilter.FILTER_REJECT;
+              if (node.matches(LIVE) && this.liveComment(node)) return NodeFilter.FILTER_REJECT;
+              this.recheckBar(node);
               const style = getComputedStyle(node);
               if (style.display === 'none' || clipped(style)) return NodeFilter.FILTER_REJECT;
+              this.discover(node);
               return NodeFilter.FILTER_SKIP;
             }
             return /\p{L}/u.test(node.data) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
@@ -1200,7 +1486,7 @@ class Reader {
       }
       const node = this.walker.nextNode();
       if (!node) { this.walker = null; continue; }
-      const root = rootOf(node.parentElement);
+      const root = node.parentElement ? rootOf(node.parentElement) : hostOf(node);
       if (!root || this.records.has(root) || !visible(root)) continue;
       this.records.set(root, { root, controller: new AbortController(), lines: [], splits: [],
         wrappers: [], groups: [], marked: new Set() });
@@ -1214,7 +1500,9 @@ class Reader {
     const { root, controller } = record;
     const signal = controller.signal;
     if (signal.aborted || this.error) return;
-    const runs = visible(root) ? collect(record) : [];
+    if (!visible(root) || this.deferMount(root)) { this.records.delete(root); return; }
+    if (pinnedBar(root)) record.bar = barMetrics(root);
+    const runs = collect(record, this);
     if (!runs.length) { this.records.delete(root); return; }
     this.pending++;
     this.update();
@@ -1224,10 +1512,21 @@ class Reader {
       this.changed(this.observer.takeRecords());
       if (signal.aborted || this.dirty.has(root)) return;
       if (!visible(root)) { this.records.delete(root); return; }
-      if (!runs.every(run => run.nodes.every(n => root.contains(n.node) && n.snapshot === n.node.data))) return;
+      if (!runs.every(run => run.nodes.every(n => n.snapshot === n.node.data &&
+          (root.contains(n.node) || (root.shadowRoot && n.node.parentNode === root.shadowRoot))))) return;
       try {
+        this.recheckBar(root);
+        if (this.dirty.has(root)) return;
         const width = root.getBoundingClientRect().width;
-        runs.forEach((run, i) => renderRun(record, run, results[i], this.config, this.markers));
+        runs.forEach((run, i) => {
+          const scope = run.nodes[0].node.getRootNode();
+          if (scope instanceof ShadowRoot && !scope.adoptedStyleSheets.includes(this.markers.sheet)) {
+            scope.adoptedStyleSheets = [...scope.adoptedStyleSheets, this.markers.sheet];
+          }
+          renderRun(record, run, results[i], this.config, this.markers);
+        });
+        this.count += record.lines.length;
+        if (record.bar || !record.lines.length) return;
         if (width > 0 && (width < 96 || (root.clientHeight > 0 && root.scrollHeight > root.clientHeight + 1))) compactRecord(record);
         // Expand in-flow flex/grid ancestors when translated content outgrows them.
         let child = root;
@@ -1239,13 +1538,11 @@ class Reader {
           if (parent.hasAttribute('data-jq-flow-expand') || (['flex', 'inline-flex', 'grid', 'inline-grid'].includes(style.display) && style.overflowY === 'visible' && child.getBoundingClientRect().height > parent.getBoundingClientRect().height + 2)) {
             parent.dataset.jqFlowExpand = '';
             controller.signal.addEventListener('abort', () => setTimeout(() => {
-              if (!parent.querySelector('jq-translation[data-jq]')) delete parent.dataset.jqFlowExpand;
+              if (!parent.querySelector('jq-translation[data-jq]:not([data-jq-bar])')) delete parent.dataset.jqFlowExpand;
             }, 0), { once: true });
           }
           child = parent;
         }
-
-        this.count += record.lines.length;
       } finally { this.observer.takeRecords(); }
     } catch (error) {
       if (error.name !== 'AbortError' && !this.error && !signal.aborted) {
@@ -1260,22 +1557,29 @@ class Reader {
   changed(changes) {
     if (!changes.length || this.controller.signal.aborted) return;
     for (const change of changes) {
-      const el = change.target.nodeType === 3 ? change.target.parentElement : change.target;
+      const target = change.target.nodeType === 3 ? change.target.parentNode : change.target;
+      const el = asElement(target);
       if (!el || el.closest('jq-reader-ui,head')) continue;
+      if ((this.live.has(el) || el.matches(LIVE)) && this.liveComment(el)) continue;
       for (let n = el; n; n = n.parentElement) {
         if (this.records.has(n)) { this.dirty.add(n); break; }
       }
       if (change.type === 'attributes') {
+        if (change.attributeName === 'data-server-rendered') {
+          clearTimeout(this.mountTimers.get(el));
+          this.mountTimers.delete(el);
+          this.staticRoots.delete(el);
+        }
         this.scan(el);
-        if (change.attributeName !== 'class' && change.attributeName !== 'style') {
-          for (const root of this.records.keys()) if (el.contains(root)) this.dirty.add(root);
+        if ((change.attributeName !== 'class' && change.attributeName !== 'style') || el.matches('.notranslate')) {
+          for (const root of this.records.keys()) if (containsAcross(el, root)) this.dirty.add(root);
         }
       } else if (change.type === 'characterData') {
-        this.scan(el);
+        this.scan(target);
       } else {
         for (const node of change.addedNodes) {
-          if (node.nodeType === 1) this.scan(node);
-          if (node.nodeType === 3) this.scan(el);
+          if (node.nodeType === 1 && !(node.matches(LIVE) && this.liveComment(node))) this.scan(node);
+          if (node.nodeType === 3) this.scan(target);
         }
         if (change.removedNodes.length) this.prune = true;
       }
@@ -1290,7 +1594,16 @@ class Reader {
   flush() {
     this.flushTimer = null;
     if (this.prune) {
+      for (const el of this.live.keys()) if (!el.isConnected) this.clearLive(el);
       for (const root of this.records.keys()) if (!root.isConnected) this.dirty.add(root);
+      const previous = this.shadows.size;
+      for (const scope of this.shadows) if (!scope.isConnected) this.release(scope);
+      // MutationObserver has no unobserve(target). Reconnect only after removal.
+      if (previous !== this.shadows.size) {
+        this.observer.disconnect();
+        this.observer.observe(document.documentElement, OBSERVE);
+        for (const scope of this.shadows) this.observer.observe(scope, OBSERVE);
+      }
       this.prune = false;
     }
     for (const root of this.dirty) {
@@ -1311,9 +1624,15 @@ class Reader {
     this.controller.abort();
     this.viewport.disconnect();
     this.observer.disconnect();
+    for (const scope of this.shadows) this.release(scope);
     clearTimeout(this.scanTimer);
     clearTimeout(this.flushTimer);
     clearTimeout(this.resizeTimer);
+    clearTimeout(this.upgradeTimer);
+    for (const timer of this.mountTimers.values()) clearTimeout(timer);
+    this.mountTimers.clear();
+    for (const el of this.live.keys()) this.clearLive(el);
+    this.unresolved.clear();
     for (const record of this.records.values()) undo(record, this.markers);
     this.records.clear();
     this.scans.clear();
@@ -1473,7 +1792,7 @@ class Panel {
     this.config = config;
     const host = element('jq-reader-ui');
     if (location.hostname === '127.0.0.1' && /^\/[a-f0-9]{32}\/check$/.test(location.pathname)) {
-      host.dataset.version = '1.0.9';
+      host.dataset.version = '1.0.13';
     }
     host.setAttribute('translate', 'no');
     document.documentElement.append(host);
@@ -1518,7 +1837,7 @@ class Panel {
     const logo = element('div', 'logo');
     logo.append(icon('brand'));
     const name = element('div');
-    name.append(element('div', 'title', BRAND), element('div', 'sub', '双语对照阅读 · v1.0.9'));
+    name.append(element('div', 'title', BRAND), element('div', 'sub', '双语对照阅读 · v1.0.13'));
     const identity = element('div', 'identity');
     identity.append(logo, name);
     header.append(identity, action('关闭设置', 'quiet', () => this.close(), 'close'));
@@ -1677,7 +1996,7 @@ function startSentBrige() {
   if (!document.body || window.top !== window || !document.documentElement.matches('html')) return;
   // Keep the installer's temporary navigation tab free of reader UI and requests.
   if (location.hostname === '127.0.0.1' && /^\/[a-f0-9]{32}\/permissions$/.test(location.pathname)) return;
-  console.info('[' + BRAND + '] v1.0.9');
+  console.info('[' + BRAND + '] v1.0.13');
   // Keep the original per-site keys when upgrading an existing script in place.
   const storageKey = 'juqiao:v1:' + location.origin;
   const isChinese = () => hasChineseTitle(document.title, document.documentElement.lang);

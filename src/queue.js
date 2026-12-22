@@ -23,7 +23,7 @@ export class TranslationQueue {
     this.cache.clear();
   }
 
-  async get(text, hint, signal) {
+  async get(text, hint, signal, live = false) {
     const c = this.config;
     const from = c.source === 'auto' ? await this.client.detect(text, hint) : c.source;
     if (signal.aborted || this.signal.aborted || this.stopped) throw aborted();
@@ -44,6 +44,17 @@ export class TranslationQueue {
       if (!this.timer) this.timer = setTimeout(() => this.pump(), 18);
     }
     job.subscribers.add(signal);
+    // Moving comments have only a few seconds on screen. Keep their arrival
+    // order and share the usual cache, rate limits and in-flight requests.
+    if (live && !job.live) {
+      job.live = true;
+      const index = this.waiting.indexOf(job);
+      const first = this.waiting.findIndex(item => !item.live);
+      if (first >= 0 && index > first) {
+        this.waiting.splice(index, 1);
+        this.waiting.splice(first, 0, job);
+      }
+    }
     return job.promise;
   }
 

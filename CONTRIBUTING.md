@@ -48,7 +48,7 @@ node tests/demo.cjs
 Windows 默认使用已安装的 Edge。其他平台默认使用 Playwright Chromium，需要先运行 `npx playwright install chromium`。可用 `BROWSER_CHANNEL` 环境变量指定已安装的浏览器通道，例如 `msedge`。
 
 - [defaults.cjs](tests/defaults.cjs) 使用隔离的浏览器配置，以本地存储模拟油猴设置，检查中文标题、开关持久化、站点隔离、单页跳转、刷新、新标签及浏览器重启。
-- [browser.cjs](tests/browser.cjs) 使用本地测试页面和模拟请求，检查限行标题、窄导航、浮动菜单、固定高度容器、懒加载、悬停、语言切换、样式复用、旧响应丢弃、错误重试与还原。
+- [browser.cjs](tests/browser.cjs) 使用本地测试页面和模拟请求，检查限行标题、窄导航、浮动菜单、固定高度容器、懒加载、悬停、语言切换、样式复用、旧响应丢弃、错误重试与还原。修改排版时还要确认滚动或调整窗口大小后，吸顶栏与底部工具栏的双排标签仍在按钮内，正文可点击，网站原有的展开和收起操作正常。
 - [demo.cjs](tests/demo.cjs) 直接打开离线示例，检查高亮、增删段落及窄屏布局。运行 `node tests/demo.cjs --preview` 重新生成 README 截图。
 - [edge.cjs](tests/edge.cjs) 在支持内置翻译的 Edge 中运行 `node tests/edge.cjs`。它在本机打开临时测试页，在隔离环境加载发布脚本，调用真实英译简中模型。第一次可能联网下载模型到 `.work/edge-test`，请预留磁盘空间。加上 `--preview` 可更新使用指南中的设置面板截图。该测试不在 CI 自动运行。
 

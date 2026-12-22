@@ -107,6 +107,82 @@ const { mkdirSync } = require('node:fs');
       await page.waitForFunction(() => !document.querySelector('jq-reader-ui').shadowRoot.querySelector('.overlay path'));
     }
 
+    // No site selectors. Exercise roots present at insertion, a later upgrade,
+    // replies added to an existing root and cleanup when a thread is recycled.
+    await page.evaluate(() => {
+      window.thread = document.createElement('section');
+      thread.id = 'thread';
+      thread.textContent = 'Excluded unassigned text.';
+      const outer = thread.attachShadow({mode:'open'});
+      outer.innerHTML = '<article></article><late-reply></late-reply>';
+      window.inner = outer.querySelector('article').attachShadow({mode:'open'});
+      window.siteSheet = new CSSStyleSheet();
+      inner.adoptedStyleSheets = [siteSheet];
+      inner.innerHTML = '<p id="message">Turn the <b>light</b> off.</p>' +
+        '<pre>Excluded code.</pre><div contenteditable>Excluded draft.</div>';
+      document.body.prepend(thread);
+    });
+    const message = page.locator('#message jq-translation');
+    await message.waitFor();
+    assert.ok(await message.evaluate(line => getComputedStyle(line).display === 'block' &&
+      line.getBoundingClientRect().top >= line.parentElement.querySelector('b').getBoundingClientRect().bottom));
+    for (const [selector, word] of [['#message','off'], ['#message jq-translation','关掉']]) {
+      await hover(selector,word);
+      await page.waitForFunction(() => document.querySelector('jq-reader-ui').shadowRoot.querySelectorAll('.overlay path').length === 2);
+      await page.mouse.move(5,5);
+      await page.waitForFunction(() => !document.querySelector('jq-reader-ui').shadowRoot.querySelector('.overlay path'));
+    }
+    await page.evaluate(() => {
+      customElements.define('late-reply', class extends HTMLElement {
+        constructor() {
+          super();
+          this.attachShadow({mode:'open'}).append('New reply.');
+        }
+      });
+      const reply = document.createElement('section');
+      inner.append(reply);
+      reply.attachShadow({mode:'open'}).innerHTML = '<p id="reply">First draft.</p>';
+    });
+    await page.locator('late-reply jq-translation').waitFor();
+    await page.locator('late-reply').evaluate(el => { el.shadowRoot.firstChild.data = 'Edited reply.'; });
+    await page.locator('late-reply jq-translation').filter({hasText:'Edited reply.'}).waitFor();
+    await page.locator('#reply jq-translation').waitFor();
+    await page.locator('#reply').evaluate(p => { p.firstChild.data = 'Updated reply.'; });
+    await page.locator('#reply jq-translation').filter({hasText:'Updated reply.'}).waitFor();
+    assert.equal(await page.locator('#thread jq-translation').count(),3);
+    await page.evaluate(() => { thread.translate = false; });
+    await page.locator('#thread jq-translation').first().waitFor({ state:'detached' });
+    await page.evaluate(() => { thread.translate = true; });
+    await message.waitFor();
+    await page.evaluate(() => thread.remove());
+    await page.waitForFunction(() => !inner.querySelector('jq-translation') &&
+      inner.adoptedStyleSheets.length === 1 && inner.adoptedStyleSheets[0] === siteSheet);
+    await page.evaluate(() => document.body.prepend(thread));
+    await message.waitFor();
+    await page.locator('#reply jq-translation').waitFor();
+    await page.locator('late-reply jq-translation').waitFor();
+    assert.equal(await page.locator('#thread jq-translation').count(),3);
+    await page.evaluate(() => thread.remove());
+
+    // An isolated userscript world may have no custom element registry.
+    await page.evaluate(() => {
+      window.registryDescriptor = Object.getOwnPropertyDescriptor(window, 'customElements');
+      Object.defineProperty(window, 'customElements', {configurable:true, value:null});
+      const box = document.createElement('section');
+      box.id = 'isolated';
+      box.innerHTML = '<pending-item></pending-item><p>After unknown component.</p>';
+      document.body.prepend(box);
+    });
+    await waitLines('#isolated p');
+    await page.locator('pending-item').evaluate(host => {
+      host.attachShadow({mode:'open'}).innerHTML = '<p>Late content.</p>';
+    });
+    await page.locator('pending-item jq-translation').waitFor();
+    await page.evaluate(() => {
+      Object.defineProperty(window, 'customElements', window.registryDescriptor);
+      document.querySelector('#isolated').remove();
+    });
+
     await page.evaluate(() => {
       const demo = document.createElement('section');
       demo.id = 'visibility';
@@ -182,7 +258,177 @@ const { mkdirSync } = require('node:fs');
     assert.ok(await page.locator('#flow-text').evaluate(el => el.getBoundingClientRect().bottom <= document.querySelector('#flow-after').getBoundingClientRect().top + 1));
     await page.evaluate(() => document.querySelector('#flow-test').remove());
 
-        await page.locator('#fixed-title').scrollIntoViewIfNeeded();
+    // An application can bind events by walking server-rendered siblings
+    // after window.load. Leave that subtree intact until it signals readiness.
+    const initial = await page.evaluate(() => {
+      scrollTo(0, 0);
+      document.body.insertAdjacentHTML('afterbegin', `
+        <section id="mount-test">
+          <div data-server-rendered="true">
+            <nav style="position:fixed;top:0;left:0;display:flex;width:100%;height:48px;z-index:5000">
+              <a href="#" style="display:flex;align-items:center">Go</a>
+              <a href="#" style="display:flex;align-items:center">Explore</a>
+            </nav>
+          </div>
+          <p>Ready outside the application.</p>
+        </section>`);
+      const nav = document.querySelector('#mount-test nav');
+      return { html:nav.innerHTML, width:nav.firstElementChild.getBoundingClientRect().width };
+    });
+    await waitLines('#mount-test p');
+    await page.waitForTimeout(200);
+    const nav = page.locator('#mount-test nav');
+    assert.equal(await nav.innerHTML(), initial.html);
+    await nav.evaluate(el => {
+      el.firstElementChild.addEventListener('click', event => {
+        event.preventDefault();
+        el.dataset.clicked = 'yes';
+      });
+      el.parentElement.removeAttribute('data-server-rendered');
+    });
+    await waitLines('#mount-test nav', 2);
+    const firstLink = nav.locator('a').first();
+    assert.ok((await firstLink.boundingBox()).width <= initial.width + 1);
+    await firstLink.locator('jq-translation').click();
+    assert.equal(await nav.getAttribute('data-clicked'), 'yes');
+    await page.locator('#mount-test').evaluate(el => el.remove());
+
+    // A player prepares hidden comments and then reuses the same node for
+    // another message. Neither the translation nor motion should resize it.
+    const original = await page.evaluate(() => {
+      const el = document.createElement('div');
+      el.id = 'live-test';
+      el.setAttribute('role', 'comment');
+      el.style.cssText = 'position:absolute;top:20px;left:200px;display:flex;white-space:pre;' +
+        'pointer-events:none;opacity:0;font:24px/28px Arial';
+      el.textContent = 'Slow message';
+      document.body.append(el);
+      return [el.offsetWidth, el.offsetHeight];
+    });
+    const live = page.locator('#live-test');
+    await page.waitForFunction(() => window.calls.includes('Slow message'));
+    assert.deepEqual(await live.evaluate(el => [el.offsetWidth, el.offsetHeight]), original);
+    const nextSize = await live.evaluate(el => {
+      el.firstChild.data = 'Next message';
+      el.style.opacity = '1';
+      return [el.offsetWidth, el.offsetHeight];
+    });
+    await page.waitForFunction(() => document.querySelector('#live-test').dataset.jqTarget?.endsWith('Next message'));
+    await live.evaluate(async el => {
+      for (let i = 0; i < 18; i++) {
+        el.style.transform = 'translateX(-' + i * 5 + 'px)';
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        if (!el.dataset.jqTarget?.endsWith('Next message')) throw Error('Lost live translation');
+      }
+    });
+    await page.waitForTimeout(500);
+    assert.deepEqual(await live.evaluate(el => [el.offsetWidth, el.offsetHeight]), nextSize);
+    assert.ok(await live.evaluate(el => el.childElementCount === 0 && el.textContent === 'Next message' &&
+      getComputedStyle(el, '::before').content.includes('Next message') &&
+      getComputedStyle(el, '::after').content.includes(el.dataset.jqTarget) &&
+      el.dataset.jqTarget.endsWith('Next message') && getComputedStyle(el, '::after').opacity === '1'));
+    assert.equal(await page.evaluate(() => window.calls.filter(t => t === 'Next message').length), 1);
+    await live.evaluate(el => {
+      window.removedLive = el;
+      el.remove();
+    });
+    await page.waitForFunction(() => !window.removedLive.hasAttribute('data-jq-source'));
+    await page.evaluate(() => { delete window.removedLive; });
+
+    // Generic scrolling page. Multiple grid rows are initially clipped by the
+    // site, with a separate fixed toolbar and a clickable item below the bar.
+    await page.evaluate(() => {
+      scrollTo(0, 0);
+      document.body.insertAdjacentHTML('afterbegin', `
+        <style id="bar-css">
+          #dock {position:fixed;top:0;left:0;width:100%;z-index:1001}
+          #dock.flow {position:static}
+          #dock.pinned {position:sticky}
+          #clip {max-height:44px;overflow:hidden;display:flex;padding:0 8px}
+          #clip.open {max-height:230px}
+          #tabs {display:grid;grid-template-columns:repeat(8, 1fr);grid-auto-rows:32px;gap:12px;width:100%;padding:6px 0}
+          #tabs a {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden;
+            height:32px;line-height:32px;text-align:center;font-size:15px}
+          #bottom-bar {position:fixed;bottom:0;left:0;display:flex;width:100%;height:34px;z-index:1001}
+          #bottom-bar button {display:flex;justify-content:center;align-items:center;width:25%;height:34px;padding:0}
+          #click-target {position:fixed;top:35%;left:46%;z-index:1000}
+        </style>
+        <section id="dock"><div id="clip"><div id="tabs">
+          <a href="#"><span>Topics</span></a><a href="#">New! Today.</a><a href="#">Top <b>rated</b></a>
+          ${'<a href="#">World</a>'.repeat(29)}
+        </div></div></section>
+        <div id="bottom-bar" role="toolbar">${'<button>Settings</button>'.repeat(4)}</div>
+        <button id="click-target" translate="no">Under the menu</button>`);
+      document.querySelector('#click-target').onclick = () => { window.targetClicked = true; };
+      window.tabElement = document.querySelector('#tabs a span');
+      window.tabElement.onclick = e => { e.preventDefault(); window.tabClicked = true; };
+    });
+    const barReady = () => page.waitForFunction(() => document.querySelectorAll('#tabs jq-translation[data-jq-bar]').length >= 8);
+    const checkRows = async selector => {
+      const bounds = await page.locator(selector).evaluate(el => {
+        const line = el.querySelector('jq-translation');
+        const range = document.createRange();
+        range.selectNodeContents(el.querySelector('jq-flex').firstChild);
+        const source = range.getBoundingClientRect(), target = line.getBoundingClientRect(), item = el.getBoundingClientRect();
+        return { top: source.top - item.top, separation: target.top - source.top,
+          height: target.height, bottom: item.bottom - target.bottom, width: item.width - target.width };
+      });
+      assert.ok(bounds.top >= -2 && bounds.separation > 6 && bounds.height > 6 &&
+        bounds.bottom >= -1 && bounds.width >= -1, selector + ' ' + JSON.stringify(bounds));
+    };
+    await barReady();
+    await waitLines('#bottom-bar', 4);
+    const dockHeight = () => page.locator('#dock').evaluate(el => el.offsetHeight);
+    assert.equal(await dockHeight(), 44);
+    assert.equal(await page.locator('#dock [data-jq-reflow], #dock [data-jq-flow-expand]').count(), 0);
+    for (const selector of ['#tabs a:first-child', '#tabs a:nth-child(2)', '#tabs a:nth-child(3)', '#bottom-bar button:first-child']) {
+      await checkRows(selector);
+    }
+    await page.locator('#tabs a:first-child span').click();
+    await page.locator('#click-target').click();
+    assert.ok(await page.evaluate(() => window.tabClicked && window.targetClicked));
+    await page.locator('#clip').evaluate(el => el.classList.add('open'));
+    await waitLines('#tabs', 32);
+    assert.equal(await dockHeight(), 176);
+    await checkRows('#tabs a:last-child');
+    await page.locator('#clip').evaluate(el => el.classList.remove('open'));
+    await page.mouse.wheel(0, 480);
+    await page.waitForFunction(() => scrollY > 200);
+    assert.equal(await dockHeight(), 44);
+    await page.evaluate(() => { scrollTo(0, 0); document.querySelector('#dock').className = 'flow'; });
+    await page.waitForFunction(() => document.querySelector('#tabs[data-jq-reflow="grid"]'));
+    await page.locator('#dock').evaluate(el => el.className = 'pinned');
+    await barReady();
+    await page.waitForFunction(() => !document.querySelector('#tabs[data-jq-reflow]'));
+    await page.mouse.wheel(0, 350);
+    await page.waitForFunction(() => scrollY > 200 && document.querySelector('#dock').getBoundingClientRect().top === 0);
+    assert.equal(await dockHeight(), 44);
+    await checkRows('#tabs a:first-child');
+    await page.evaluate(() => { window.previousLabel = document.querySelector('#tabs jq-flex'); });
+    await page.setViewportSize({ width:760, height:600 });
+    await page.waitForFunction(() => !window.previousLabel.isConnected);
+    await barReady();
+    await checkRows('#tabs a:first-child');
+    assert.equal(await dockHeight(), 44);
+    assert.ok(await page.evaluate(() => window.tabElement === document.querySelector('#tabs a span')));
+    await page.evaluate(() => { window.tabElement.querySelector('jq-flex').firstChild.data = 'Travel'; });
+    await page.waitForFunction(() => document.querySelector('#tabs jq-translation')?.textContent === 'zh-Hans Travel');
+    await checkRows('#tabs a:first-child');
+    await page.locator('#bottom-bar').evaluate(el => {
+      el.style.display = 'block';
+      el.innerHTML = '<a href="#">Help</a> <a href="#"><span>Overview</span></a> <a href="#">Details</a>';
+    });
+    await waitLines('#bottom-bar', 3);
+    assert.equal(await page.locator('#bottom-bar a jq-translation[data-jq-bar]').count(), 3);
+    assert.ok(await page.locator('#bottom-bar a').evaluateAll(links =>
+      links.every(link => link.querySelector('jq-translation').getBoundingClientRect().bottom <= innerHeight + 1)));
+    assert.equal(await page.locator('jq-reader-ui[data-jq-tip], #dock jq-flex jq-flex').count(), 0);
+    await page.evaluate(() => {
+      for (const id of ['dock','bottom-bar','click-target','bar-css']) document.getElementById(id).remove();
+    });
+    await page.setViewportSize({ width:1120, height:800 });
+
+    await page.locator('#fixed-title').scrollIntoViewIfNeeded();
     await waitLines('#fixed-title');
     assert.equal(await page.locator('#fixed-title').evaluate(el => el.querySelector('jq-translation').getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom + 1), true);
     assert.equal(await page.locator('#fixed-control').evaluate(el => getComputedStyle(el).height), '36px');
@@ -266,11 +512,15 @@ const { mkdirSync } = require('node:fs');
     await page.waitForFunction(() => [...CSS.highlights].some(([name,h]) => name.endsWith('-on') && h.size));
     assert.equal(await page.locator('.overlay path').count(),0);
 
+    await page.evaluate(() => document.body.prepend(thread));
+    await message.waitFor();
     await page.evaluate(() => { document.querySelector('#feed').textContent = 'Slow pending.'; });
     await page.waitForFunction(() => calls.includes('Slow pending.'));
     await page.evaluate(() => window.commands[1]());
     assert.ok(await page.evaluate(() => window.aborts > 0 && CSS.highlights.size === 0));
     assert.equal(await page.locator('jq-translation,jq-flex').count(),0);
+    assert.ok(await page.evaluate(() => inner.adoptedStyleSheets.length === 1 && inner.adoptedStyleSheets[0] === siteSheet));
+    await page.evaluate(() => thread.remove());
     assert.equal(await page.locator('#sample').innerHTML(),'Turn the <a href="#x">light</a> off. Go home!');
     assert.ok(await page.evaluate(() => link === document.querySelector('a') && original === document.querySelector('#sample').firstChild));
 
@@ -291,7 +541,7 @@ const { mkdirSync } = require('node:fs');
     assert.equal(await page.evaluate(() => window.config.accounts.custom.key),'');
     await page.evaluate(() => window.commands[1]());
     assert.deepEqual(errors,[]);
-    console.log('Browser passed. DOM, hover in both directions, lazy loading, changes, API errors, retry and cancellation.');
+    console.log('Browser passed. DOM, nested shadow roots, fixed and sticky bars, hover in both directions, lazy loading, changes, API errors, retry and cancellation.');
   } catch (error) {
     mkdirSync('.work',{recursive:true});
     await page.screenshot({ path:'.work/browser-failure.png' });
