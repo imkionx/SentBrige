@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>SentBrige · Bilingual Reader</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin:0; background:#f8f8fc; color:#252543; font:15px/1.6 "Segoe UI","Microsoft YaHei UI",sans-serif; }
+    header, .brand, button, footer, .tip { display:flex; align-items:center; }
+    header, footer { justify-content:space-between; gap:16px; }
+    header { max-width:1040px; padding:26px 30px 0; margin:auto; }
+    .brand { color:#25264a; font-size:21px; font-weight:700; gap:10px; }
+    .brand svg { width:36px; height:36px; }
+    .brand small { margin-left:6px; padding-left:15px; font-size:14px; line-height:18px; border-left:1px solid #d5d5e0; font-weight:400; color:#72738a; }
+    button { border:1px solid #dad9ec; background:white; color:#5747be; border-radius:10px; padding:9px 15px; gap:7px; font:inherit; font-size:14px; font-weight:600; line-height:1.3; cursor:pointer; }
+    button:hover { background:#eeecff; }
+    button svg { width:16px;height:16px; }
+    main { margin:36px auto; width:min(800px,calc(100% - 40px)); }
+    article { background:#fff; border:1px solid #e7e6ef; box-shadow:0 8px 40px #27275506; border-radius:20px; padding:44px 68px 38px; position:relative; }
+    .label { font-size:12px; font-weight:700; letter-spacing:2.8px; color:#69619a; }
+    .art { position:absolute; width:168px; top:28px; right:62px; }
+    h1,p { font-family:Georgia,"Times New Roman",serif; font-weight:400; }
+    h1 { margin:14px 0 30px; border-bottom:1px solid #eae9f2; padding-bottom:19px; font-size:clamp(32px,4.2vw,46px); line-height:1.25; letter-spacing:-.8px; }
+    p { margin:0 0 23px; font-size:clamp(21px,2.5vw,27px); line-height:1.52; }
+    p:last-child { margin-bottom:0; }
+    jq-translation { color:#5c5d76; font-family:"Microsoft YaHei UI",system-ui,sans-serif; }
+    h1 jq-translation[data-jq] { font-size:21px!important; letter-spacing:2px!important; }
+    footer { margin:22px 2px; color:#666980; flex-wrap:wrap; font-size:13px; }
+    .tip { gap:8px; }
+    .tip svg { width:18px; height:18px; color:#6455cb; }
+    small { font-size:12px; color:#84869a; }
+    @media(max-width:720px) {
+      .art { display:none; }
+      header { padding:18px 20px 0; }
+      main { margin:20px auto; }
+      article { padding:26px 24px; }
+      footer { padding-right:60px; }
+    }
+    @media(max-width:540px) { .brand small { display:none; } }
+    @media(max-width:360px) { .brand { font-size:17px; gap:6px; } .brand svg { width:28px; } }
+  </style>
+</head>
+<body>
+  <header lang="zh-CN" translate="no">
+    <div class="brand">
+      <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <rect width="36" height="36" rx="11" fill="#584acb"/>
+        <g transform="translate(6 6)" stroke-width="2.6" stroke-linecap="round">
+          <path d="M3 6h11a4 4 0 0 1 0 8h-3" stroke="#fff"/>
+          <path d="M21 18H10a4 4 0 0 1 0-8h3" stroke="#84f1d4"/>
+        </g>
+      </svg>
+      <span>句桥 SentBrige</span> <small>双语阅读示例</small>
+    </div>
+    <button id="append" type="button">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 10h14M10 3v14"/></svg>
+      <span>追加段落</span>
+    </button>
+  </header>
+  <main>
+    <article>
+      <div class="label" translate="no">FIELD NOTES &nbsp; / &nbsp; 01</div>
+      <svg class="art" viewBox="0 0 180 132" fill="none" aria-hidden="true">
+        <defs><clipPath id="sky"><path d="M1 115a89 89 0 0 1 178 0Z"/></clipPath></defs>
+        <g clip-path="url(#sky)">
+          <rect width="180" height="116" fill="#f0effd"/>
+          <circle cx="68" cy="64" r="20" fill="#ffb375"/>
+          <path d="M0 85Q37 77 68 86T180 81V120H0" fill="#8ad5cc"/>
+          <path d="M0 91Q55 102 90 92T180 94V115H0" fill="#6398ce"/>
+          <path d="M0 103Q35 100 79 108T180 100V120H0" fill="#5064ae"/>
+          <path d="M60 85h18M48 89h22M61 94h16M57 98h9M27 103h11" stroke="#fff6df" stroke-width="2" stroke-linecap="round"/>
+          <path d="M99 103l18-17 18-3 17-15 32 7v46h-81l-21-6Z" fill="#38396a"/>
+          <path d="M122 44h11l5 43h-21Z" fill="#fff"/>
+          <path d="M121 56h13l1 11h-15Z" fill="#e57355"/>
+          <path d="M123 44V34h9v10" fill="#ffce84" stroke="#393760" stroke-width="2.5"/>
+          <path d="M119 34l8.5-8 8.5 8ZM118 43h19v4h-19zM125 77h5v10h-5z" fill="#393760"/>
+        </g>
+        <path d="M34 49q6-1 9 4 2-7 7-8M70 23q6-1 10 4 3-7 10-7" stroke="#51558e" stroke-width="2.2" stroke-linecap="round"/>
+      </svg>
+      <h1>A Room by the Sea</h1>
+      <p>The first ferry leaves the harbor at dawn.</p>
+      <p>I turn the little radio <em>off</em>.</p>
+      <p>Through the open window, I can hear the waves.</p>
+    </article>
+    <footer lang="zh-CN" translate="no">
+      <div class="tip">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"><path d="M5 3l15 10-7 1 4 7-3 1-4-7-5 5z"/></svg>
+        将鼠标移到任意一侧的词语上，查看对应关系
+      </div>
+      <small>离线示例 · 内置英译中样例</small>
+    </footer>
+  </main>
+  <script src="demo.js"></script>
+  <script src="../dist/SentBrige.user.js"></script>
+</body>
+</html>

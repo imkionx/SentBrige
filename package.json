@@ -1,0 +1,26 @@
+{
+  "name": "sentbrige-userscript",
+  "version": "1.0.4",
+  "description": "句桥 SentBrige · 网页双语对照与词组连线阅读",
+  "homepage": "https://github.com/imkionx/SentBrige#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/imkionx/SentBrige.git"
+  },
+  "bugs": "https://github.com/imkionx/SentBrige/issues",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.js",
+    "test:browser": "node tests/browser.cjs",
+    "test:defaults": "node tests/defaults.cjs",
+    "test:demo": "node tests/demo.cjs",
+    "test:edge": "node tests/edge.cjs",
+    "test:github": "node tests/github.cjs",
+    "test:installer": "node tests/installer.cjs",
+    "check": "node scripts/build.mjs --check"
+  },
+  "engines": { "node": ">=22" }
+}

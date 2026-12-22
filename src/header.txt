@@ -1,0 +1,20 @@
+// ==UserScript==
+// @name         句桥 SentBrige
+// @namespace    urn:sentbrige:bilingual-reader
+// @version      {{version}}
+// @description  逐句双语排版、同色词组下划线与悬停连线。默认自动翻译，中文标题页手动开启。
+// @description:en Sentence pairs, color-coded phrases and hover links. On-device translation by default.
+// @license      MIT
+// @match        https://*/*
+// @match        http://*/*
+// @run-at       document-idle
+// @noframes
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_registerMenuCommand
+// @grant        GM_xmlhttpRequest
+// @connect      api.cognitive.microsofttranslator.com
+// @connect      translation.googleapis.com
+// @connect      fanyi-api.baidu.com
+// @connect      *
+// ==/UserScript==

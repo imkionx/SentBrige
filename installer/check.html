@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN" translate="no">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>句桥 SentBrige 安装验证</title>
+<style>
+  * { box-sizing:border-box }
+  body { margin:0; background:#f6f6fc; color:#202137; font:16px/1.8 "Microsoft YaHei UI",sans-serif;
+    min-height:100vh; display:grid; place-items:center }
+  main { background:white; width:min(92vw,530px); padding:40px; border-radius:24px;
+    box-shadow:0 16px 60px #4036770e; border:1px solid #e7e7f0 }
+  header { color:#594bd2; font-weight:700 }
+  header span { float:right; font:14px/2.1 "Segoe UI",sans-serif }
+  h1 { font-size:25px; margin:32px 0 10px }
+  p { margin:0 0 26px; color:#595b70 }
+  small { color:#626378; display:block; padding-top:18px; border-top:1px solid #e7e7f0 }
+  .ok { color:#087764 }
+  a { color:#5346c4; font-weight:600; text-decoration:none; margin-right:28px }
+  nav { margin-bottom:24px }
+</style>
+<main>
+  <header>句桥 SentBrige · 双语对照阅读 <span>v{{version}}</span></header>
+  <h1 role="status">正在检查脚本版本…</h1>
+  <p>请保持安装器开启，稍候几秒。</p>
+  <nav hidden><a href="./SentBrige.user.js">安装或更新句桥 SentBrige</a><a href="./check">再次验证</a></nav>
+  <small>此页只在本机检查句桥是否已运行。中文标题页默认关闭翻译，点击右下角的句桥图标即可手动开启。</small>
+</main>
+<script>
+  const title = document.querySelector('h1'), detail = document.querySelector('p');
+  function show(message, description, ok = false) {
+    title.textContent = message;
+    detail.textContent = description;
+    document.querySelector('nav').hidden = ok;
+    if (ok) title.className = 'ok';
+  }
+  const started = Date.now();
+  async function check() {
+    const version = '{{version}}';
+    const host = document.querySelector('jq-reader-ui[data-version="' + version + '"]');
+    if (host) {
+      try {
+        const result = await fetch('./ready/' + version, { method: 'POST' });
+        if (result.status !== 204) throw Error();
+        show('句桥已运行', '已检测到 v' + version + '。请返回安装器点击“完成安装”，然后刷新原来的阅读页面。', true);
+      } catch {
+        show('脚本已运行，安装器未响应', '检测到 v' + version + '，请从当前安装器重新打开验证页。');
+      }
+    } else if (Date.now() - started < 6500) {
+      setTimeout(check, 160);
+    } else {
+      const old = document.querySelector('jq-reader-ui');
+      show(old ? '请更新句桥' : '暂未检测到句桥',
+        '请确认当前浏览器的篡改猴已启用，允许用户脚本并可访问本页。确认安装 v' + version + ' 后再验证。');
+    }
+  }
+  check();
+</script>
+</html>

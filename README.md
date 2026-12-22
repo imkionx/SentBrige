@@ -1,0 +1,78 @@
+# 句桥 SentBrige
+
+**简体中文** · [English](README.en.md)　|　[安装脚本](https://raw.githubusercontent.com/imkionx/SentBrige/v1.0.4/dist/SentBrige.user.js) · [Windows 安装器](https://github.com/imkionx/SentBrige/releases/download/v1.0.4/SentBrige-Setup-1.0.4.exe) · [全部版本](https://github.com/imkionx/SentBrige/releases)
+
+句桥是一款逐句双语阅读的 Tampermonkey 脚本。原文在上，译文在下。比如下面这句英语，`turn` 和 `off` 中间隔了几个词。悬停在“关掉”上，就能同时看到它们。
+
+SentBrige puts each translation below its original sentence. Hover over a phrase in either language to see which words go together.
+
+![句桥演示。悬停在 off 上时，turn 和 off 同时高亮，两条曲线连向“关掉”](docs/preview.png)
+
+**离线试用**　下载并解压 [完整包](https://github.com/imkionx/SentBrige/releases/download/v1.0.4/SentBrige-1.0.4.zip)，用桌面浏览器打开 `SentBrige/docs/demo.html`。悬停在 `off` 或“关掉”上，再点“追加段落”。[示例页](docs/demo.html)直接运行发布脚本，使用固定的英中译文和词组数据，无需联网或安装扩展。
+
+## 安装与启用
+
+### 已有篡改猴
+
+1. 在 [Tampermonkey（篡改猴）](https://www.tampermonkey.net/) 扩展详情中允许用户脚本，并授予要阅读的网站访问权限。
+2. 打开 [SentBrige.user.js v1.0.4](https://raw.githubusercontent.com/imkionx/SentBrige/v1.0.4/dist/SentBrige.user.js)，核对名称和版本后确认安装。若只看到文本或下载提示，在篡改猴管理面板新建脚本，用[完整源码](dist/SentBrige.user.js)替换模板，按 `Ctrl+S` 保存。
+3. 刷新英文标题的网页，点击右下角紫色图标。可在「翻译设置」中调整目标语言、接口和样式，点击「保存并应用」。
+
+### Windows 安装向导
+
+下载 [SentBrige-Setup-1.0.4.exe](https://github.com/imkionx/SentBrige/releases/download/v1.0.4/SentBrige-Setup-1.0.4.exe)。安装器未签名，可先对照 [SHA-256 校验值](https://github.com/imkionx/SentBrige/releases/download/v1.0.4/SHA256SUMS-1.0.4.txt)核验文件。默认选择 Edge，也可选 Chrome 或指定兼容的 Chromium 浏览器。在浏览器中确认添加篡改猴、允许用户脚本并确认安装或更新句桥。点击「验证版本」，看到成功提示后点击「完成安装」退出。详见[安装向导与常见问题](docs/installer.md)。
+
+**从 v1.0.3 或更早版本升级**　脚本已更名为「句桥 SentBrige」。建议先备份，再在篡改猴中打开原脚本，用[新版源码](dist/SentBrige.user.js)全文替换并保存。新版沿用旧版的站点设置键。如果安装后列表里出现两个版本，请停用旧版，避免重复翻译。
+
+### 第一次阅读
+
+**翻译开关**　刷新普通 HTTP 或 HTTPS 网页即可使用。非中文标题页默认开启。中文标题页首次默认关闭，点击右下角的紫色图标，开启“本站中文页双语”。**手动开启一次，刷新、重开浏览器和访问本站其他中文标题页都会保持开启，直到手动关闭。** 两类页面的开关分别记忆，不同协议、域名或端口各自保存。升级会保留已有的普通页面开关。
+
+默认使用 [Edge 内置 Translator API](https://learn.microsoft.com/en-us/microsoft-edge/web-ai/translator-api) 在本机翻译成简体中文。首次使用某个语言对时可能需要点击“重试”下载模型。若浏览器、设备、页面或语言对不支持，请手动切换服务。脚本不会自行切换到云端。
+
+## 阅读体验
+
+- **句子排版**　识别标题、正文、列表、表格及链接中的文字，跨行内标签断句。保留原来的链接、强调样式与点击事件。过长的句子会分段处理。
+- **词组对齐**　同一句中为各对应组分配颜色，支持一对多、多对一、分离短语和语序变化。悬停时两侧同步高亮，移开或滚动后收起曲线。
+- **动态页面**　优先处理视口及附近内容，分批翻译，复用重复句子，监听新段落与文本更新。关闭时取消任务并清理标记。
+- **显示样式**　支持 16 种目标语言、三套配色、三种下划线、译文字号、行间距及独立的连线开关。仅更改样式时复用已有译文。
+
+**对齐精度取决于译文与接口。** 有明确词组映射时优先使用。只有译文时，通过分词、词典和上下文估算对应关系，证据不足时会合并成较长的词组。例图使用手工标注的映射，实际自动对齐可能出现错配或整句同色。
+
+## 接口选择
+
+| 服务 | 需要填写 | 词组信息 |
+| --- | --- | --- |
+| Edge 内置翻译（默认） | 无 | 本机查词辅助估算 |
+| 微软 Azure Translator | 密钥，按资源填写区域 | 请求接口对齐数据，缺失时估算 |
+| 谷歌 Cloud Translation Basic v2 | API 密钥 | 可选额外查词 |
+| 百度通用翻译 | APP ID、密钥 | 可选额外查词 |
+| 自定义 API | 完整地址，可选令牌 | 支持返回 `pairs` |
+| AI · Chat Completions | 完整地址、模型名称，可选令牌 | 请求模型直接给出译文和词组 |
+
+详见 [接口配置与 JSON 示例](docs/api.md)。外部服务会收到待译文字，可能产生费用。请仅在可信网页上配置受限密钥，避免在含敏感信息的站点启用远程翻译。密钥保存在油猴脚本存储中，脚本没有另外加密。
+
+## 适用范围
+
+建议在近期桌面版 Edge 上阅读普通 HTML 网页。默认跳过隐藏内容、编辑区、表单输入、代码块、明确禁止翻译的元素及嵌入框架。无法读取图片、画布或组件内部 Shadow DOM 的文字。固定高度和频繁重绘的页面可能出现截断、错位。详见 [兼容性与排障](docs/usage.md#兼容性与排障)。
+
+## 本地构建
+
+Node.js 22 或更高版本即可构建和运行单元测试，发布脚本无第三方运行时依赖。
+
+```sh
+node scripts/build.mjs
+node --test tests/*.test.js
+node scripts/build.mjs --check
+```
+
+| 位置 | 内容 |
+| --- | --- |
+| [src/](src/) | 脚本元数据、语言处理、对齐、接口、队列、页面排版和设置 |
+| [dist/](dist/) | 可直接安装的单文件脚本 |
+| [installer/](installer/) | Windows 安装向导、浏览器选择与本机验证页 |
+| [scripts/](scripts/) | 构建工具 |
+| [tests/](tests/) | 单元测试、浏览器回归及真实 Edge 模型测试 |
+| [docs/](docs/) | 用户指南、接口协议、交互演示与截图 |
+
+[使用指南](docs/usage.md) · [翻译接口](docs/api.md) · [更新日志](CHANGELOG.md) · [贡献指南](CONTRIBUTING.md) · [报告问题](https://github.com/imkionx/SentBrige/issues/new/choose) · [MIT 许可证](LICENSE)

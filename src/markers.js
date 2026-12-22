@@ -1,0 +1,177 @@
+const SWATCHES = {
+  iris: ['#7764dc','#139888','#e07b3e','#3e8adc','#d85d8a','#95a234','#ab6bd0','#268da4'],
+  vivid: ['#a855f7','#00ab8f','#fb681f','#3388ff','#f44878','#78aa02','#ea9c08','#0db0d0'],
+  soft: ['#9685c9','#6ba99f','#d69073','#77a0c4','#ce8298','#9dad64','#bc88be','#5ca1b1']
+};
+
+export function ink(palette, index) {
+  const scale = SWATCHES[palette] || SWATCHES.iris;
+  return scale[index] || 'hsl(' + ((index * 137.508) % 360).toFixed(2) + ' 61% 53%)';
+}
+
+function rectangles(ranges) {
+  const list = [];
+  for (const range of ranges) {
+    for (const rect of range.getClientRects()) {
+      if (rect.width <= 0 || rect.height <= 0) continue;
+      const prev = list.at(-1);
+      if (prev && Math.abs(prev.bottom - rect.bottom) < 3 && Math.abs(prev.right - rect.left) < 7) {
+        prev.right = rect.right;
+        prev.top = Math.min(prev.top, rect.top);
+      } else list.push({ left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom });
+    }
+  }
+  return list;
+}
+
+function pathBetween(a, b) {
+  const x1 = (a.left + a.right) / 2, x2 = (b.left + b.right) / 2;
+  const y1 = a.bottom + 1, y2 = b.top - 1;
+  const bend = Math.max(6, (y2 - y1) * .72);
+  return 'M' + x1 + ' ' + y1 + ' C' + x1 + ' ' + (y1 + bend) + ',' +
+    x2 + ' ' + (y2 - bend) + ',' + x2 + ' ' + y2;
+}
+
+// Only text ranges are registered. Original links, inline markup and handlers stay in place.
+export class Markers {
+  constructor(config, svg, signal) {
+    this.config = config;
+    this.svg = svg;
+    this.byNode = new WeakMap();
+    this.styles = new Map();
+    this.prefix = 'jq' + Math.random().toString(36).slice(2) + '-';
+    this.supported = !!globalThis.CSS?.highlights && typeof Highlight === 'function';
+    this.sheet = new CSSStyleSheet();
+    this.restyle(config);
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, this.sheet];
+    const listen = (target, type, fn) => target.addEventListener(type, fn, { capture: true, passive: true, signal });
+    listen(document, 'pointermove', event => {
+      if (event.pointerType === 'touch') return;
+      this.point = [event.clientX, event.clientY];
+      this.schedule();
+    });
+    listen(document, 'pointerout', e => { if (!e.relatedTarget) this.clear(); });
+    listen(window, 'blur', () => this.clear());
+    listen(window, 'resize', () => this.clear());
+    listen(document, 'scroll', () => { if (this.active) this.clear(); });
+    signal.addEventListener('abort', () => {
+      this.clear();
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter(s => s !== this.sheet);
+      if (this.supported) for (const style of this.styles.values()) {
+        CSS.highlights.delete(style.name);
+        CSS.highlights.delete(style.name + '-on');
+      }
+    }, { once: true });
+  }
+
+  restyle(config) {
+    this.clear();
+    this.config = config;
+    this.sheet.replaceSync(
+      'jq-translation[data-jq] { display:block!important; unicode-bidi:isolate!important; white-space:normal!important;' +
+      ' text-decoration:none!important; text-transform:none!important; letter-spacing:normal!important;' +
+      ' text-indent:0!important; line-height:1.65!important; overflow-wrap:anywhere!important;' +
+      ' font-style:normal!important; font-weight:400!important; color:inherit!important;' +
+      ' font-size:' + config.size + '%!important; padding:' + config.gap + 'px 0 ' +
+      Math.round(config.gap * .85) + 'px!important; }' +
+      'jq-flex[data-jq] { display:block!important; min-width:0!important; }'
+    );
+    for (const [index, style] of this.styles) this.paint(index, style);
+  }
+
+  paint(index, style) {
+    const color = style.color = ink(this.config.palette, index);
+    if (!this.supported) return;
+    const line = this.config.underline ? 'text-decoration:underline ' + this.config.line + ' ' + color + ' 2px;' : '';
+    const background = 'background-color:color-mix(in srgb,' + color + ' 26%,transparent);';
+    this.sheet.insertRule('::highlight(' + style.name + '){' + line + '}');
+    this.sheet.insertRule('::highlight(' + style.name + '-on){' + background + line + '}');
+  }
+
+  style(index) {
+    if (this.styles.has(index)) return this.styles.get(index);
+    const name = this.prefix + index;
+    const style = { name };
+    this.paint(index, style);
+    if (this.supported) {
+      style.line = new Highlight();
+      style.on = new Highlight();
+      style.on.priority = 2;
+      CSS.highlights.set(name, style.line);
+      CSS.highlights.set(name + '-on', style.on);
+    }
+    this.styles.set(index, style);
+    return style;
+  }
+
+  add(index, source, target, record) {
+    if (!source.length || !target.length) return;
+    const group = { source, target, style: this.style(index) };
+    for (const range of [...source, ...target]) {
+      const node = range.startContainer;
+      if (!this.byNode.has(node)) this.byNode.set(node, []);
+      this.byNode.get(node).push({ range, group });
+      group.style.line?.add(range);
+      record.marked.add(node);
+    }
+    record.groups.push(group);
+  }
+
+  remove(record) {
+    for (const group of record.groups) {
+      if (group === this.active) this.clear();
+      for (const range of [...group.source, ...group.target]) group.style.line?.delete(range);
+    }
+    for (const node of record.marked) this.byNode.delete(node);
+  }
+
+  schedule() {
+    if (this.frame) return;
+    this.frame = requestAnimationFrame(() => {
+      this.frame = null;
+      if (!this.point) return;
+      const [x, y] = this.point;
+      const caret = document.caretPositionFromPoint?.(x, y);
+      const node = caret?.offsetNode || document.caretRangeFromPoint?.(x, y)?.startContainer;
+      const items = this.byNode.get(node);
+      const offset = caret?.offset;
+      const match = items?.find(({ range }) =>
+        (offset == null || (offset >= range.startOffset && offset <= range.endOffset)) &&
+        Array.from(range.getClientRects()).some(r => x >= r.left && x <= r.right && y >= r.top - 1 && y <= r.bottom + 2));
+      if (match?.group === this.active) return;
+      this.clear();
+      if (!match) return;
+      const group = this.active = match.group;
+      for (const r of [...group.source, ...group.target]) group.style.on?.add(r);
+      this.draw(group);
+    });
+  }
+
+  draw(group) {
+    const src = rectangles(group.source), dst = rectangles(group.target);
+    if (!this.supported) {
+      for (const r of [...src, ...dst]) {
+        this.element('rect', { x: r.left, y: r.top, width: r.right - r.left,
+          height: r.bottom - r.top, fill: group.style.color, opacity: .23 });
+      }
+    }
+    if (!this.config.curves || !src.length || !dst.length) return;
+    const count = Math.max(src.length, dst.length);
+    for (let i = 0; i < count; i++) {
+      const d = pathBetween(src[Math.floor(i * src.length / count)], dst[Math.floor(i * dst.length / count)]);
+      this.element('path', { d, fill: 'none', stroke: group.style.color, 'stroke-width': 1.85, 'stroke-linecap': 'round' });
+    }
+  }
+
+  element(tag, attrs) {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, value);
+    this.svg.append(el);
+  }
+
+  clear() {
+    this.active?.style.on?.clear();
+    this.active = this.point = null;
+    this.svg.replaceChildren();
+  }
+}

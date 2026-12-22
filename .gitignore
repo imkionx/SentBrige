@@ -1,0 +1,11 @@
+node_modules/
+.work/
+releases/
+test-results/
+.env
+.env.*
+*.log
+.DS_Store
+Thumbs.db
+/tests/GitHub*.html
+/tests/GitHub*_files/
