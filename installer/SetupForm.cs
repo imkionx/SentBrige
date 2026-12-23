@@ -17,6 +17,7 @@ namespace SentBrige {
         LocalPackage package;
         System.Threading.CancellationTokenSource navigation;
         string custom;
+        readonly System.Collections.Generic.List<string> embeddedFiles = new System.Collections.Generic.List<string>();
         DateTime checkStarted;
         bool verified;
 
@@ -51,17 +52,12 @@ namespace SentBrige {
                 browser.Open(browser.Store);
                 Note("在商店确认添加 Tampermonkey。若显示已安装，继续第 2 步。");
             });
-            Row(1, "允许用户脚本", "在扩展详情中打开“允许用户脚本”，并允许访问网页。", "打开权限页", OpenPermissions);
+            Row(1, "允许用户脚本", "开启“允许用户脚本”和“允许访问文件网址”。", "打开权限页", OpenPermissions);
             AddButton("复制地址", 230, 277, 86, 26, () => {
                 Clipboard.SetText(Selected().Details);
                 Note("已复制权限页地址。请粘贴到所选浏览器的地址栏并回车。");
             },false,true);
-            Row(2, "安装句桥 SentBrige  v" + Build.Version, "从 GitHub 安装，在篡改猴中核对版本并确认。", "安装或更新", OpenInstall);
-            AddButton("复制链接", 330,358,66,26,() => {
-                monitor.Stop();
-                Clipboard.SetText(Browser.InstallUrl);
-                Note("已复制 GitHub 安装链接。可粘贴至篡改猴管理面板的“实用工具 → 从 URL 安装”。");
-            },false,true);
+            Row(2, "安装句桥 SentBrige  v" + Build.Version, "使用安装包内的插件，请在篡改猴中确认。", "安装或更新", OpenInstall);
             AddButton("导出脚本", 399,358,66,26,Export,false,true);
             Row(3,"检查安装结果","打开本机验证页，确认当前浏览器已运行目标版本。","验证版本", () => {
                 var browser = Selected();
@@ -155,7 +151,7 @@ namespace SentBrige {
                         browser.Open(local.PermissionUrl);
                         await Task.Run(() => PermissionNavigation.Navigate(browser, local, cancel.Token));
                     }
-                    if (!IsDisposed) Note("已打开篡改猴详情。请在浏览器中开启“允许用户脚本”。", Design.Green);
+                    if (!IsDisposed) Note("已打开篡改猴详情。请开启“允许用户脚本”和“允许访问文件网址”。", Design.Green);
                 } catch (Exception ex) {
                     if (!IsDisposed) Note(ex.Message + "。可点“复制地址”手动打开。", Color.FromArgb(165,64,45));
                 } finally {
@@ -181,8 +177,15 @@ namespace SentBrige {
         void OpenInstall() {
             var browser = Selected();
             Reset();
-            browser.Open(Browser.InstallUrl);
-            Note("请在篡改猴中确认。若只显示源码，可复制链接从 URL 安装，或导出脚本离线导入。");
+            // Keep the file available while the extension reads it asynchronously.
+            string path = Path.Combine(Path.GetTempPath(), "SentBrige-" + Build.Version +
+                "-" + Guid.NewGuid().ToString("N") + ".user.js");
+            using (var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None)) {
+                embeddedFiles.Add(path);
+                output.Write(LocalPackage.Original, 0, LocalPackage.Original.Length);
+            }
+            browser.Open(new Uri(path).AbsoluteUri);
+            Note("请在篡改猴中确认后再关闭向导。若只显示源码，请开启“允许访问文件网址”后重试，或导出脚本再导入。");
         }
 
         void CheckResult() {
@@ -212,6 +215,12 @@ namespace SentBrige {
 
         protected override void Dispose(bool disposing) {
             if (disposing) {
+                foreach (string path in embeddedFiles) {
+                    try { File.Delete(path); }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+                }
+                embeddedFiles.Clear();
                 if (navigation != null) navigation.Cancel();
                 monitor.Dispose();
                 if (package != null) package.Dispose();

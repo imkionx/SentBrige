@@ -51,18 +51,25 @@ namespace SentBrige {
                 list.SelectedIndex = 0;
                 var flags = BindingFlags.NonPublic | BindingFlags.Instance;
                 var type = form.GetType();
-                var expected = "https://raw.githubusercontent.com/imkionx/SentBrige/v" + Build.Version + "/dist/SentBrige.user.js";
-                Require(Browser.InstallUrl == expected, "versioned GitHub HTTPS URL");
                 list.SelectedIndex = 2;
                 type.GetField("custom",flags).SetValue(form, Assembly.GetExecutingAssembly().Location);
-                var install = form.Controls.OfType<Button>().Single(b => b.Text == "安装或更新");
+                var buttons = form.Controls.OfType<Button>();
+                var install = buttons.Single(b => b.Text == "安装或更新");
+                Require(!buttons.Any(b => b.Text == "内置安装" || b.Text == "复制链接"),
+                    "single install action");
                 var receipt = ".work/setup/navigation.txt";
-                if (File.Exists(receipt)) File.Delete(receipt);
-                install.PerformClick();
-                Require(type.GetField("package",flags).GetValue(form) == null, "installation starts no listener");
-                for (int i=0; i<100 && !File.Exists(receipt); i++) System.Threading.Thread.Sleep(50);
-                Require(File.ReadAllText(receipt) == expected, "custom browser received the exact HTTPS URL");
-                Console.WriteLine("OK: custom browser opens GitHub directly without a loopback server.");
+                var paths = new string[2];
+                for (int attempt=0; attempt<paths.Length; attempt++) {
+                    File.Delete(receipt);
+                    install.PerformClick();
+                    Require(type.GetField("package",flags).GetValue(form) == null, "embedded install starts no listener");
+                    for (int i=0; i<100 && !File.Exists(receipt); i++) System.Threading.Thread.Sleep(50);
+                    var uri = new Uri(File.ReadAllText(receipt));
+                    Require(uri.IsFile && !uri.IsUnc && uri.LocalPath.EndsWith(".user.js"), "direct local file URL");
+                    paths[attempt] = uri.LocalPath;
+                    Require(File.ReadAllBytes(uri.LocalPath).SequenceEqual(LocalPackage.Original), "unchanged embedded file");
+                }
+                Require(paths[0] != paths[1], "fresh file for each retry");
                 list.SelectedIndex = 0;
                 object package = type.GetProperty("Package",flags).GetValue(form,null);
                 package.GetType().GetField("Verified",flags).SetValue(package,true);
@@ -74,6 +81,8 @@ namespace SentBrige {
                 Button finish = form.Controls.OfType<Button>().Single(b => b.Text == "完成安装");
                 finish.PerformClick();
                 Require(form.IsDisposed, "finish closes");
+                Require(!paths.Any(File.Exists), "remove embedded files on exit");
+                Console.WriteLine("OK: embedded file installation, retry, no listener and cleanup.");
             }
             var edge = new Browser(0,null);
             var chrome = new Browser(1,null);
@@ -144,7 +153,7 @@ namespace SentBrige {
                 Require(PermissionNavigation.MatchesPage(url,url) &&
                     PermissionNavigation.MatchesPage(url.Substring(7),url), "full and abbreviated address bars");
                 foreach (string other in new[]{null, "", second.PermissionUrl, url+"x", "https://example.org/"+url,
-                                                Browser.InstallUrl, browser.Details, "about:blank"})
+                                                "file:///example.user.js", browser.Details, "about:blank"})
                     Require(!PermissionNavigation.MatchesPage(other,url), "never replace a different address");
             }
             Console.WriteLine("OK: permission page isolation, unique marker, exact address checks and fallback.");
@@ -162,7 +171,6 @@ namespace SentBrige {
                 if (args[0] == "--serve") {
                     using (var permissions = new LocalPackage(new Browser(0,null)))
                     using (var local = new LocalPackage()) {
-                        Console.WriteLine(Browser.InstallUrl);
                         Console.WriteLine(local.CheckUrl);
                         Console.WriteLine(permissions.PermissionUrl);
                         Console.ReadLine();

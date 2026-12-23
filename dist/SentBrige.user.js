@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         句桥 SentBrige
 // @namespace    urn:sentbrige:bilingual-reader
-// @version      1.0.18
+// @version      1.0.19
 // @description  逐句双语排版、同色词组下划线与悬停连线。默认自动翻译，中文标题页手动开启。
 // @description:en Sentence pairs, color-coded phrases and hover links. On-device translation by default.
 // @license      MIT
@@ -1853,7 +1853,7 @@ class Panel {
     this.config = config;
     const host = element('jq-reader-ui');
     if (location.hostname === '127.0.0.1' && /^\/[a-f0-9]{32}\/check$/.test(location.pathname)) {
-      host.dataset.version = '1.0.18';
+      host.dataset.version = '1.0.19';
     }
     host.setAttribute('translate', 'no');
     document.documentElement.append(host);
@@ -1898,7 +1898,7 @@ class Panel {
     const logo = element('div', 'logo');
     logo.append(icon('brand'));
     const name = element('div');
-    name.append(element('div', 'title', BRAND), element('div', 'sub', '双语对照阅读 · v1.0.18'));
+    name.append(element('div', 'title', BRAND), element('div', 'sub', '双语对照阅读 · v1.0.19'));
     const identity = element('div', 'identity');
     identity.append(logo, name);
     header.append(identity, action('关闭设置', 'quiet', () => this.close(), 'close'));
@@ -2084,7 +2084,7 @@ function startSentBrige() {
   if (!document.body || window.top !== window || !document.documentElement.matches('html')) return;
   // Keep the installer's temporary navigation tab free of reader UI and requests.
   if (location.hostname === '127.0.0.1' && /^\/[a-f0-9]{32}\/permissions$/.test(location.pathname)) return;
-  console.info('[' + BRAND + '] v1.0.18');
+  console.info('[' + BRAND + '] v1.0.19');
   // Keep the original per-site keys when upgrading an existing script in place.
   const storageKey = 'juqiao:v1:' + location.origin;
   const isChinese = () => hasChineseTitle(document.title, document.documentElement.lang);

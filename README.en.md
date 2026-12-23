@@ -1,6 +1,6 @@
 # SentBrige 句桥
 
-[简体中文](README.md) · **English**　|　[Install plugin](https://raw.githubusercontent.com/imkionx/SentBrige/v1.0.18/dist/SentBrige.user.js) · [Windows installer](https://github.com/imkionx/SentBrige/releases/download/v1.0.18/SentBrige-Setup-1.0.18.exe) · [Releases](https://github.com/imkionx/SentBrige/releases)
+[简体中文](README.md) · **English**　|　[Install plugin](https://raw.githubusercontent.com/imkionx/SentBrige/v1.0.19/dist/SentBrige.user.js) · [Windows installer](https://github.com/imkionx/SentBrige/releases/download/v1.0.19/SentBrige-Setup-1.0.19.exe) · [Releases](https://github.com/imkionx/SentBrige/releases)
 
 SentBrige is a Tampermonkey plugin for reading articles, comments and supported live video overlays in two languages. Each translation appears below the original. By default, Edge translates on your device into Simplified Chinese. You can choose from 16 target languages and switch providers in the settings.
 
@@ -8,7 +8,7 @@ SentBrige is a Tampermonkey plugin for reading articles, comments and supported 
 
 ![Two curves connect the separate words “turn” and “off” to the Chinese phrase “关掉”.](docs/preview.png)
 
-**Try it offline.** Extract the [full package](https://github.com/imkionx/SentBrige/releases/download/v1.0.18/SentBrige-1.0.18.zip) and open `SentBrige/docs/demo.html` in a desktop browser. Hover over `off`, then click **追加段落** to add a paragraph. The [demo](docs/demo.html) runs the released plugin with fixed translations and hand-aligned examples. It needs no extension, network access or API key.
+**Try it offline.** Extract the [full package](https://github.com/imkionx/SentBrige/releases/download/v1.0.19/SentBrige-1.0.19.zip) and open `SentBrige/docs/demo.html` in a desktop browser. Hover over `off`, then click **追加段落** to add a paragraph. The [demo](docs/demo.html) runs the released plugin with fixed translations and hand-aligned examples. It needs no extension, network access or API key.
 
 ## What's new in v1.0.14
 
@@ -31,20 +31,20 @@ Choose one installation method. If you already have Tampermonkey, install the pl
 ### With Tampermonkey
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/) in your desktop browser. In the extension details, enable **Allow user scripts** and grant access to the sites you want to read.
-2. Open [SentBrige.user.js v1.0.18](https://raw.githubusercontent.com/imkionx/SentBrige/v1.0.18/dist/SentBrige.user.js). Check the name **句桥 SentBrige** and version in the Tampermonkey prompt, then confirm. If the browser displays or downloads the file, create a new script in the Tampermonkey dashboard, replace the template with the [full source code](dist/SentBrige.user.js) and save.
+2. Open [SentBrige.user.js v1.0.19](https://raw.githubusercontent.com/imkionx/SentBrige/v1.0.19/dist/SentBrige.user.js). Check the name **句桥 SentBrige** and version in the Tampermonkey prompt, then confirm. If the browser displays or downloads the file, create a new script in the Tampermonkey dashboard, replace the template with the [full source code](dist/SentBrige.user.js) and save.
 3. Reload an English article on an HTTPS site. Open the purple button at the bottom right. The settings panel is in Chinese. Use the table below to change languages and try the hover links.
 
 ### Windows 10 or 11
 
-Download [SentBrige-Setup-1.0.18.exe](https://github.com/imkionx/SentBrige/releases/download/v1.0.18/SentBrige-Setup-1.0.18.exe). The wizard is unsigned. Before running it, compare the SHA-256 value from PowerShell with the matching line in [SHA256SUMS-1.0.18.txt](https://github.com/imkionx/SentBrige/releases/download/v1.0.18/SHA256SUMS-1.0.18.txt).
+Download [SentBrige-Setup-1.0.19.exe](https://github.com/imkionx/SentBrige/releases/download/v1.0.19/SentBrige-Setup-1.0.19.exe). The wizard is unsigned. Before running it, compare the SHA-256 value from PowerShell with the matching line in [SHA256SUMS-1.0.19.txt](https://github.com/imkionx/SentBrige/releases/download/v1.0.19/SHA256SUMS-1.0.19.txt).
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\SentBrige-Setup-1.0.18.exe
+Get-FileHash -Algorithm SHA256 .\SentBrige-Setup-1.0.19.exe
 ```
 
 1. Launch the [wizard](docs/setup.png). Choose Edge (default), Chrome or a compatible Chromium browser. Use the same browser profile throughout.
-2. Click **打开商店** to add Tampermonkey if needed. Click **打开权限页**, keep the new tab in front and enable **Allow user scripts** in the browser.
-3. Click **安装或更新** to open the versioned GitHub HTTPS link directly in your selected browser. Confirm the installation in Tampermonkey. If you see source code, use **复制链接** and import the URL in the Tampermonkey dashboard, or use **导出脚本** for offline import. Keep the wizard open until you click **验证版本** and see **验证通过**. Click **完成安装** to exit. This verifies the running plugin version. Test translation on a regular web page.
+2. Click **打开商店** to add Tampermonkey if needed. Click **打开权限页**, keep the new tab in front and enable **Allow user scripts** and **Allow access to file URLs** for Tampermonkey.
+3. Click **安装或更新** to open the plugin bundled in the EXE. This step needs no GitHub connection or local server. Confirm the installation in Tampermonkey. If the browser shows source code, check file access or use **导出脚本** and import the file in the Tampermonkey dashboard. Keep the wizard open until you click **验证版本** and see **验证通过**. Click **完成安装** to exit. This verifies the running plugin version. Test translation on a regular web page.
 
 **Already using SentBrige?** Open the plugin link above or choose **安装或更新** in the wizard. Confirm the update in Tampermonkey, reload the page and check the version at the top of the SentBrige panel.
 

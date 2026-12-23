@@ -5,7 +5,7 @@
 ## 第一次使用
 
 1. Windows 用户可按 [安装向导](installer.md) 完成安装并跳到第 3 步。手动安装时，准备近期桌面版 Microsoft Edge 和 [Tampermonkey](https://www.tampermonkey.net/)。开启用户脚本运行权限，并允许它访问准备阅读的网站。
-2. 打开 [v1.0.18 安装链接](https://raw.githubusercontent.com/imkionx/SentBrige/v1.0.18/dist/SentBrige.user.js)，在篡改猴中确认安装。若未出现安装页，从[插件发布文件](../dist/SentBrige.user.js)复制完整源码，在篡改猴管理面板新建脚本，全选替换并保存。升级时在原条目中替换内容。
+2. 打开 [v1.0.19 安装链接](https://raw.githubusercontent.com/imkionx/SentBrige/v1.0.19/dist/SentBrige.user.js)，在篡改猴中确认安装。若未出现安装页，从[插件发布文件](../dist/SentBrige.user.js)复制完整源码，在篡改猴管理面板新建脚本，全选替换并保存。升级时在原条目中替换内容。
 3. 打开或刷新一个英文标题的 HTTPS 网页，句桥默认自动翻译。点击右下角紫色图标查看进度。默认原文为“自动识别”，目标为“简体中文”，接口为“Edge 内置翻译”。
 4. 等待初次模型下载及翻译。若页面自动启用时提示需要用户操作，打开面板点击“重试”。建议首次先在单一语言的短文章上试用。
 5. 原文下方出现译文后，悬停在任意已标注词组上。从译文一侧也可以反向查看原文。滚动到下一段时，附近的新内容会进入翻译队列。

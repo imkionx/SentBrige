@@ -20,7 +20,7 @@ namespace SentBrige {
 
         internal static readonly byte[] Original = Resource("SentBrige.user.js");
         static readonly byte[] CheckPage = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(Resource("check.html"))
-            .Replace("{{version}}", Build.Version).Replace("{{installUrl}}", Browser.InstallUrl));
+            .Replace("{{version}}", Build.Version));
         readonly byte[] permissionPage;
         readonly TcpListener listener = new TcpListener(IPAddress.Loopback, 0);
         readonly string prefix = "/" + Guid.NewGuid().ToString("N") + "/";
