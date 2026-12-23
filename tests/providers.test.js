@@ -201,3 +201,16 @@ test('local retries at most two split levels', async () => {
   await assert.rejects(failed.local(['one two three four five six seven eight'], 'en'), { name: 'UnknownError' });
   assert.equal(attempts.length, 6);
 })
+
+test('short hinted text avoids unreliable detector overrides', async () => {
+  let calls = 0;
+  globalThis.LanguageDetector = { availability: async () => 'available', create: async () => ({ detect: async () => { calls++; return [{ detectedLanguage: 'fr', confidence: .99 }]; } }) };
+  try {
+    const api = client(settings('edge'));
+    assert.equal(await api.detect('Assert: partition["', 'en'), 'en');
+    assert.equal(calls, 0);
+    assert.equal(await api.detect('A longer sentence with enough context to be identified by the detector.', 'en'), 'fr');
+    assert.equal(calls, 1);
+    assert.equal(await api.detect('Un court texte français.', 'fr'), 'fr');
+  } finally { delete globalThis.LanguageDetector; }
+});

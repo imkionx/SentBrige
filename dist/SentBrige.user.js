@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         句桥 SentBrige
 // @namespace    urn:sentbrige:bilingual-reader
-// @version      1.0.15
+// @version      1.0.16
 // @description  逐句双语排版、同色词组下划线与悬停连线。默认自动翻译，中文标题页手动开启。
 // @description:en Sentence pairs, color-coded phrases and hover links. On-device translation by default.
 // @license      MIT
@@ -416,7 +416,7 @@ class TranslatorClient {
 
   async detect(text, hint) {
     const guess = guessLanguage(text, hint);
-    if (this.config.service !== 'edge' || !globalThis.LanguageDetector || text.length < 18) return guess;
+    if (this.config.service !== 'edge' || !globalThis.LanguageDetector || text.length < 18 || (text.length < 40 && languageTag(hint) && languageTag(hint) !== 'und')) return guess;
     try {
       this.detector ??= (async () => {
         if (await LanguageDetector.availability() === 'available') return LanguageDetector.create({ signal: this.signal });
@@ -443,7 +443,7 @@ class TranslatorClient {
     }
     if (availability === 'unavailable') throw new ReaderError('此设备或语言对暂不可用（' + from + ' → ' + opts.targetLanguage + '），请重试或更换接口。');
     if (availability === 'downloadable' && navigator.userActivation && !navigator.userActivation.isActive) {
-      throw new ReaderError('首次使用需要下载 ' + from + ' 语言模型，请点击「重试」启动下载。');
+      throw new ReaderError('浏览器需要为此网站启用 ' + from + ' 语言模型（未安装时会下载），请点击「重试」。');
     }
     try {
       const session = await Translator.create({
@@ -1853,7 +1853,7 @@ class Panel {
     this.config = config;
     const host = element('jq-reader-ui');
     if (location.hostname === '127.0.0.1' && /^\/[a-f0-9]{32}\/check$/.test(location.pathname)) {
-      host.dataset.version = '1.0.15';
+      host.dataset.version = '1.0.16';
     }
     host.setAttribute('translate', 'no');
     document.documentElement.append(host);
@@ -1898,7 +1898,7 @@ class Panel {
     const logo = element('div', 'logo');
     logo.append(icon('brand'));
     const name = element('div');
-    name.append(element('div', 'title', BRAND), element('div', 'sub', '双语对照阅读 · v1.0.15'));
+    name.append(element('div', 'title', BRAND), element('div', 'sub', '双语对照阅读 · v1.0.16'));
     const identity = element('div', 'identity');
     identity.append(logo, name);
     header.append(identity, action('关闭设置', 'quiet', () => this.close(), 'close'));
@@ -1917,16 +1917,12 @@ class Panel {
     toggle.setAttribute('aria-checked', String(c.enabled));
     bar.append(info, toggle);
     const tabs = element('div', 'tabs');
-    const general = element('div', 'body'), styles = element('div', 'body');
-    const tab = which => {
-      styles.hidden = !which;
-      general.hidden = which;
-      basic.setAttribute('aria-pressed', String(!which));
-      look.setAttribute('aria-pressed', String(which));
-    };
+    const general = element('div', 'body'), styles = element('div', 'body'), models = modelManager();
+    const tab = which => { general.hidden = which !== false; styles.hidden = which !== true; models.hidden = which !== 'models'; basic.setAttribute('aria-pressed', String(which === false)); look.setAttribute('aria-pressed', String(which === true)); manage.setAttribute('aria-pressed', String(which === 'models')); if (which === 'models') models.load(); };
     const basic = action('翻译设置', '', () => tab(false));
     const look = action('显示样式', '', () => tab(true));
-    tabs.append(basic, look);
+    const manage = action('模型管理', '', () => tab('models'));
+    tabs.append(basic, look, manage);
     tab(false);
 
     const langs = element('div', 'row');
@@ -2028,7 +2024,7 @@ class Panel {
     };
     if (c.enabled) foot.append(action('重试', 'secondary', () => { this.close(); this.apply(c); }));
     foot.append(action(c.enabled ? '保存并应用' : '开启' + scope, 'primary', save));
-    this.panel.replaceChildren(header, bar, tabs, general, styles, foot);
+    this.panel.replaceChildren(header, bar, tabs, general, styles, models, foot);
     this.show(this.state || {});
     toggle.focus({ preventScroll: true });
   }
@@ -2051,13 +2047,44 @@ class Panel {
     if (error) this.toast.append(action('设置', '', () => this.open()));
   }
 }
+function modelManager() {
+  const root = element('div', 'body'), info = element('div', 'hint'), list = element('div', 'details');
+  const keys = Object.keys(LANGUAGES), source = select(LANGUAGES, keys[0]);
+  const entries = keys.flatMap(from => keys.filter(to => to !== from).map(to => ({ from, to, status: 'checking', error: '', progress: 0 })));
+  let loaded = false, checking = true, busy = false, last = null;
+  source.addEventListener('change', () => render());
+  root.append(info, field('源语言', source), list);
+  const ready = e => e.status === 'downloadable' || e.status === 'downloading';
+  const render = () => {
+    const unavailable = entries.filter(e => e.status === 'unavailable').length, errors = entries.filter(e => e.status === 'error').length;
+    const current = busy ? entries.find(e => e.status === 'loading') : last, failed = entries.find(e => e.error); info.textContent = '按源语言查看翻译方向。状态仅代表本站，启用不一定需要重新下载。' + (current ? (busy ? ' 正在处理：' : ' 本站已启用：') + LANGUAGES[current.from][0] + ' → ' + LANGUAGES[current.to][0] + '。' : '') + (unavailable ? ' 有方向不可用。' : '') + (failed ? ' 失败：' + LANGUAGES[failed.from][0] + ' → ' + LANGUAGES[failed.to][0] + '：' + failed.error : (errors ? ' 有方向检查失败。' : ''));
+    list.replaceChildren();
+    for (const e of entries.filter(item => item.from === source.value)) { const row = element('div', 'row'); const label = e.status === 'loading' ? '加载 ' + e.progress + '%' : ({ checking: '检查中', available: '本网站可用', downloadable: '启用/下载', downloading: '下载中', unavailable: '不可用', error: '检查失败' })[e.status] || e.status; const button = action(label, 'secondary', () => start(e)); button.disabled = checking || busy || !ready(e); row.append(element('span', '', LANGUAGES[e.to][0]), button); if (e.error) row.append(element('span', 'err', e.error)); list.append(row); }
+
+  };
+  const start = e => {
+    if (!e || busy || checking || !ready(e)) return;
+    const prior = e.status; busy = true; e.status = 'loading'; e.error = ''; e.progress = 0; render();
+    try { const promise = globalThis.Translator.create({ sourceLanguage: e.from, targetLanguage: e.to, monitor: m => m.addEventListener('downloadprogress', event => { e.progress = Math.round(100 * event.loaded / (event.total || 1)); render(); }) }); Promise.resolve(promise).then(session => { session.destroy(); e.status = 'available'; last = e; }).catch(error => { e.status = prior; e.error = error.message || String(error); }).finally(() => { busy = false; render(); }); } catch (error) { e.status = prior; e.error = error.message || String(error); busy = false; render(); }
+
+  };
+  root.load = () => {
+    if (loaded) return; loaded = true;
+    if (!globalThis.Translator?.availability || !globalThis.Translator?.create) { entries.forEach(e => { e.status = 'unavailable'; }); checking = false; render(); return; }
+    Promise.all(entries.map(async e => { try { e.status = await globalThis.Translator.availability({ sourceLanguage: e.from, targetLanguage: e.to }); } catch (error) { e.status = 'error'; e.error = error.message || String(error); } })).finally(() => { checking = false; render(); });
+    render();
+
+  };
+  render();
+  return root;
+}
 
 // src/main.js
 function startSentBrige() {
   if (!document.body || window.top !== window || !document.documentElement.matches('html')) return;
   // Keep the installer's temporary navigation tab free of reader UI and requests.
   if (location.hostname === '127.0.0.1' && /^\/[a-f0-9]{32}\/permissions$/.test(location.pathname)) return;
-  console.info('[' + BRAND + '] v1.0.15');
+  console.info('[' + BRAND + '] v1.0.16');
   // Keep the original per-site keys when upgrading an existing script in place.
   const storageKey = 'juqiao:v1:' + location.origin;
   const isChinese = () => hasChineseTitle(document.title, document.documentElement.lang);

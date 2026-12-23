@@ -109,7 +109,7 @@ export class TranslatorClient {
 
   async detect(text, hint) {
     const guess = guessLanguage(text, hint);
-    if (this.config.service !== 'edge' || !globalThis.LanguageDetector || text.length < 18) return guess;
+    if (this.config.service !== 'edge' || !globalThis.LanguageDetector || text.length < 18 || (text.length < 40 && languageTag(hint) && languageTag(hint) !== 'und')) return guess;
     try {
       this.detector ??= (async () => {
         if (await LanguageDetector.availability() === 'available') return LanguageDetector.create({ signal: this.signal });
@@ -136,7 +136,7 @@ export class TranslatorClient {
     }
     if (availability === 'unavailable') throw new ReaderError('此设备或语言对暂不可用（' + from + ' → ' + opts.targetLanguage + '），请重试或更换接口。');
     if (availability === 'downloadable' && navigator.userActivation && !navigator.userActivation.isActive) {
-      throw new ReaderError('首次使用需要下载 ' + from + ' 语言模型，请点击「重试」启动下载。');
+      throw new ReaderError('浏览器需要为此网站启用 ' + from + ' 语言模型（未安装时会下载），请点击「重试」。');
     }
     try {
       const session = await Translator.create({

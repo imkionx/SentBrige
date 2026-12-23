@@ -218,16 +218,12 @@ export class Panel {
     toggle.setAttribute('aria-checked', String(c.enabled));
     bar.append(info, toggle);
     const tabs = element('div', 'tabs');
-    const general = element('div', 'body'), styles = element('div', 'body');
-    const tab = which => {
-      styles.hidden = !which;
-      general.hidden = which;
-      basic.setAttribute('aria-pressed', String(!which));
-      look.setAttribute('aria-pressed', String(which));
-    };
+    const general = element('div', 'body'), styles = element('div', 'body'), models = modelManager();
+    const tab = which => { general.hidden = which !== false; styles.hidden = which !== true; models.hidden = which !== 'models'; basic.setAttribute('aria-pressed', String(which === false)); look.setAttribute('aria-pressed', String(which === true)); manage.setAttribute('aria-pressed', String(which === 'models')); if (which === 'models') models.load(); };
     const basic = action('翻译设置', '', () => tab(false));
     const look = action('显示样式', '', () => tab(true));
-    tabs.append(basic, look);
+    const manage = action('模型管理', '', () => tab('models'));
+    tabs.append(basic, look, manage);
     tab(false);
 
     const langs = element('div', 'row');
@@ -329,7 +325,7 @@ export class Panel {
     };
     if (c.enabled) foot.append(action('重试', 'secondary', () => { this.close(); this.apply(c); }));
     foot.append(action(c.enabled ? '保存并应用' : '开启' + scope, 'primary', save));
-    this.panel.replaceChildren(header, bar, tabs, general, styles, foot);
+    this.panel.replaceChildren(header, bar, tabs, general, styles, models, foot);
     this.show(this.state || {});
     toggle.focus({ preventScroll: true });
   }
@@ -351,4 +347,35 @@ export class Panel {
     this.toast.replaceChildren(element('span', error ? 'err' : '', text));
     if (error) this.toast.append(action('设置', '', () => this.open()));
   }
+}
+function modelManager() {
+  const root = element('div', 'body'), info = element('div', 'hint'), list = element('div', 'details');
+  const keys = Object.keys(LANGUAGES), source = select(LANGUAGES, keys[0]);
+  const entries = keys.flatMap(from => keys.filter(to => to !== from).map(to => ({ from, to, status: 'checking', error: '', progress: 0 })));
+  let loaded = false, checking = true, busy = false, last = null;
+  source.addEventListener('change', () => render());
+  root.append(info, field('源语言', source), list);
+  const ready = e => e.status === 'downloadable' || e.status === 'downloading';
+  const render = () => {
+    const unavailable = entries.filter(e => e.status === 'unavailable').length, errors = entries.filter(e => e.status === 'error').length;
+    const current = busy ? entries.find(e => e.status === 'loading') : last, failed = entries.find(e => e.error); info.textContent = '按源语言查看翻译方向。状态仅代表本站，启用不一定需要重新下载。' + (current ? (busy ? ' 正在处理：' : ' 本站已启用：') + LANGUAGES[current.from][0] + ' → ' + LANGUAGES[current.to][0] + '。' : '') + (unavailable ? ' 有方向不可用。' : '') + (failed ? ' 失败：' + LANGUAGES[failed.from][0] + ' → ' + LANGUAGES[failed.to][0] + '：' + failed.error : (errors ? ' 有方向检查失败。' : ''));
+    list.replaceChildren();
+    for (const e of entries.filter(item => item.from === source.value)) { const row = element('div', 'row'); const label = e.status === 'loading' ? '加载 ' + e.progress + '%' : ({ checking: '检查中', available: '本网站可用', downloadable: '启用/下载', downloading: '下载中', unavailable: '不可用', error: '检查失败' })[e.status] || e.status; const button = action(label, 'secondary', () => start(e)); button.disabled = checking || busy || !ready(e); row.append(element('span', '', LANGUAGES[e.to][0]), button); if (e.error) row.append(element('span', 'err', e.error)); list.append(row); }
+
+  };
+  const start = e => {
+    if (!e || busy || checking || !ready(e)) return;
+    const prior = e.status; busy = true; e.status = 'loading'; e.error = ''; e.progress = 0; render();
+    try { const promise = globalThis.Translator.create({ sourceLanguage: e.from, targetLanguage: e.to, monitor: m => m.addEventListener('downloadprogress', event => { e.progress = Math.round(100 * event.loaded / (event.total || 1)); render(); }) }); Promise.resolve(promise).then(session => { session.destroy(); e.status = 'available'; last = e; }).catch(error => { e.status = prior; e.error = error.message || String(error); }).finally(() => { busy = false; render(); }); } catch (error) { e.status = prior; e.error = error.message || String(error); busy = false; render(); }
+
+  };
+  root.load = () => {
+    if (loaded) return; loaded = true;
+    if (!globalThis.Translator?.availability || !globalThis.Translator?.create) { entries.forEach(e => { e.status = 'unavailable'; }); checking = false; render(); return; }
+    Promise.all(entries.map(async e => { try { e.status = await globalThis.Translator.availability({ sourceLanguage: e.from, targetLanguage: e.to }); } catch (error) { e.status = 'error'; e.error = error.message || String(error); } })).finally(() => { checking = false; render(); });
+    render();
+
+  };
+  render();
+  return root;
 }
