@@ -67,7 +67,7 @@ node tests/installer.cjs
 
 [构建脚本](scripts/build-installer.ps1) 先核对发布脚本，再将脚本、图标和验证页嵌入 `releases/SentBrige-Setup-<版本>.exe` 并打印 SHA-256。版本取自 `package.json`，构建安装器不会改写发布脚本。测试版服务和截图留在 `.work/setup/`。
 
-[窗口与服务测试](tests/InstallerTests.cs) 加载实际 EXE 检查嵌入脚本、浏览器下拉框、状态重置、完成退出以及本地服务。更改布局后请核对 `preview.png`、`custom.png` 和 `verified.png`，按需更新 [向导截图](docs/setup.png)。[浏览器验证测试](tests/installer.cjs) 在测试进程中启动同一份本机服务，分别模拟脚本缺失、旧版本和当前脚本，检查版本回执。以上用例不安装商店扩展，也不修改日用浏览器权限。
+[窗口与服务测试](tests/InstallerTests.cs) 加载实际 EXE 检查嵌入脚本、浏览器下拉框、自定义浏览器收到的版本化 HTTPS 地址、状态重置、完成退出以及本地服务。更改布局后请核对 `preview.png`、`custom.png` 和 `verified.png`，按需更新 [向导截图](docs/setup.png)。[浏览器验证测试](tests/installer.cjs) 在测试进程中启动同一份本机服务，分别模拟脚本缺失、旧版本和当前脚本，检查版本回执。以上用例不安装商店扩展，也不修改日用浏览器权限。
 
 手动验收“打开权限页”时，请使用已安装篡改猴的 Edge 测试配置。分别在 Edge 没有打开窗口和已打开空白标签页时运行发布版 EXE，点击“打开权限页”并保持新标签页在前台。两次都应自动进入 `edge://extensions/?id=iikmkjmpaadaobahmlepeloendndfphd`，显示“篡改猴”和“允许用户脚本”。核对向导成功提示，关闭详情页后确认原有标签页仍在。无需更改权限。
 
@@ -76,6 +76,6 @@ node tests/installer.cjs
 1. 准备新版本时运行一次 `node scripts/build.mjs --release`。每次运行都会递增十进制补丁号，例如 `1.0.9 → 1.0.10`。若本地已经生成目标版本，直接运行 `node scripts/build.mjs --check`，核对 `package.json`、脚本的 `@version` 和设置面板中的版本。
 2. 更新[更新日志](CHANGELOG.md)、中英文首页和两份安装与使用指南中的版本及链接，再运行构建与测试。目视检查演示页及一个真实阅读页面，确认没有提交密钥、浏览器配置或测试残留。
 3. 提交源码、测试、文档与 `dist/SentBrige.user.js`，确认 CI 通过，在同一提交创建 `v<版本>` 标签。用该提交的文件构建安装器，运行 `./scripts/build-installer.ps1 -Test` 验证内嵌脚本。
-4. 在 GitHub Release 中附上单文件脚本、Windows 安装器、含安装器与演示页的完整 ZIP 以及这三个文件的 SHA-256 校验值。发布后从公开链接重新下载并核对。
+4. 先核对标签下的 GitHub Raw 链接，确认文件与本地构建一致，并用向导实测篡改猴确认页。再在 GitHub Release 中附上单文件脚本、Windows 安装器、含安装器与演示页的完整 ZIP 以及这三个文件的 SHA-256 校验值。发布后从公开链接重新下载并核对。
 
 提交的修改沿用项目的 [MIT 许可证](LICENSE)。

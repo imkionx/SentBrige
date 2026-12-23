@@ -1,6 +1,6 @@
 # 句桥 SentBrige
 
-**简体中文** · [English](README.en.md)　|　[安装插件](https://raw.githubusercontent.com/imkionx/SentBrige/v1.0.16/dist/SentBrige.user.js) · [Windows 安装器](https://github.com/imkionx/SentBrige/releases/download/v1.0.16/SentBrige-Setup-1.0.16.exe) · [全部版本](https://github.com/imkionx/SentBrige/releases)
+**简体中文** · [English](README.en.md)　|　[安装插件](https://raw.githubusercontent.com/imkionx/SentBrige/v1.0.18/dist/SentBrige.user.js) · [Windows 安装器](https://github.com/imkionx/SentBrige/releases/download/v1.0.18/SentBrige-Setup-1.0.18.exe) · [全部版本](https://github.com/imkionx/SentBrige/releases)
 
 句桥是一款用于网页双语阅读的 Tampermonkey 插件。读文章、看评论或观看带文字弹幕的视频时，原文在上，译文在下。默认使用 Edge 本机翻译，目标语言为简体中文，可在设置中切换语言和翻译服务。
 
@@ -10,7 +10,7 @@ SentBrige is a Tampermonkey plugin for reading articles, comments and supported 
 
 ![句桥演示。悬停在 off 上时，turn 和 off 同时高亮，两条曲线连向“关掉”](docs/preview.png)
 
-**离线试用**　下载并解压 [完整包](https://github.com/imkionx/SentBrige/releases/download/v1.0.16/SentBrige-1.0.16.zip)，用桌面浏览器打开 `SentBrige/docs/demo.html`。悬停在 `off` 或“关掉”上，再点“追加段落”。[示例页](docs/demo.html)直接运行插件发布文件，使用固定的英中译文和词组数据，无需联网或安装扩展。
+**离线试用**　下载并解压 [完整包](https://github.com/imkionx/SentBrige/releases/download/v1.0.18/SentBrige-1.0.18.zip)，用桌面浏览器打开 `SentBrige/docs/demo.html`。悬停在 `off` 或“关掉”上，再点“追加段落”。[示例页](docs/demo.html)直接运行插件发布文件，使用固定的英中译文和词组数据，无需联网或安装扩展。
 
 ## v1.0.14 更新内容
 
@@ -33,12 +33,12 @@ SentBrige is a Tampermonkey plugin for reading articles, comments and supported 
 ### 已有篡改猴
 
 1. 在 [Tampermonkey（篡改猴）](https://www.tampermonkey.net/) 扩展详情中允许用户脚本，并授予要阅读的网站访问权限。
-2. 打开 [SentBrige.user.js v1.0.16](https://raw.githubusercontent.com/imkionx/SentBrige/v1.0.16/dist/SentBrige.user.js)，核对名称和版本后确认安装。若只看到文本或下载提示，在篡改猴管理面板新建脚本，用[完整源码](dist/SentBrige.user.js)替换模板，按 `Ctrl+S` 保存。
+2. 打开 [SentBrige.user.js v1.0.18](https://raw.githubusercontent.com/imkionx/SentBrige/v1.0.18/dist/SentBrige.user.js)，核对名称和版本后确认安装。若只看到文本或下载提示，在篡改猴管理面板新建脚本，用[完整源码](dist/SentBrige.user.js)替换模板，按 `Ctrl+S` 保存。
 3. 刷新英文标题的网页，点击右下角紫色图标。可在「翻译设置」中调整目标语言、接口和样式，点击「保存并应用」。
 
 ### Windows 安装向导
 
-下载 [SentBrige-Setup-1.0.16.exe](https://github.com/imkionx/SentBrige/releases/download/v1.0.16/SentBrige-Setup-1.0.16.exe)。安装器未签名，可先对照 [SHA-256 校验值](https://github.com/imkionx/SentBrige/releases/download/v1.0.16/SHA256SUMS-1.0.16.txt)核验文件。默认选择 Edge，也可选 Chrome 或指定兼容的 Chromium 浏览器。在浏览器中确认添加篡改猴、允许用户脚本并确认安装或更新句桥。点击「验证版本」，看到成功提示后点击「完成安装」退出。详见[安装向导与常见问题](docs/installer.md)。
+下载 [SentBrige-Setup-1.0.18.exe](https://github.com/imkionx/SentBrige/releases/download/v1.0.18/SentBrige-Setup-1.0.18.exe)。安装器未签名，可先对照 [SHA-256 校验值](https://github.com/imkionx/SentBrige/releases/download/v1.0.18/SHA256SUMS-1.0.18.txt)核验文件。默认选择 Edge，也可选 Chrome 或指定兼容的 Chromium 浏览器。确认添加篡改猴并允许用户脚本。点击「安装或更新」，向导直接打开对应版本的 GitHub HTTPS 链接。在篡改猴中核对名称和版本，确认安装。点击「验证版本」，看到成功提示后点击「完成安装」退出。详见[安装向导与常见问题](docs/installer.md)。
 
 **已安装句桥 SentBrige**　打开上方的插件安装链接，或在向导中选择“安装或更新”。在篡改猴中确认更新并刷新网页，在句桥面板顶部核对版本。若仍显示旧版本，请检查浏览器使用的个人资料和已安装列表。
 

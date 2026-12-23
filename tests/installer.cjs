@@ -19,13 +19,10 @@ const { version } = require('../package.json');
     const scriptUrl = (await lines.next()).value;
     const checkUrl = (await lines.next()).value;
     const permissionsUrl = (await lines.next()).value;
-    assert.ok(scriptUrl.endsWith('/SentBrige.user.js'));
-    const response = await fetch(scriptUrl);
-    assert.equal(response.status, 200);
-    assert.match(response.headers.get('content-type'), /^application\/javascript/);
-    const script = await response.text();
-    assert.equal(script, readFileSync('dist/SentBrige.user.js', 'utf8')
-      .replace('// ==/UserScript==', '// @downloadURL  none\n// ==/UserScript=='));
+    assert.equal(scriptUrl, 'https://raw.githubusercontent.com/imkionx/SentBrige/v' + version + '/dist/SentBrige.user.js');
+    const response = await fetch(new URL('SentBrige.user.js', checkUrl));
+    assert.equal(response.status, 404, 'the verification server must not distribute scripts');
+    const script = readFileSync('dist/SentBrige.user.js', 'utf8');
 
     browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'msedge' });
     const page = await browser.newPage({viewport:{width:1000,height:680}});

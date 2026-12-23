@@ -7,6 +7,9 @@ namespace SentBrige {
     internal sealed class Browser {
         const string EdgeId = "iikmkjmpaadaobahmlepeloendndfphd";
         const string ChromeId = "dhdgffkkebhmkfjojejmpbldmpobfkfo";
+        // The selected browser's userscript manager generates its own confirmation URL.
+        internal const string InstallUrl = "https://raw.githubusercontent.com/imkionx/SentBrige/v" +
+            Build.Version + "/dist/SentBrige.user.js";
         internal readonly string Exe, Store, Details;
 
         internal Browser(int index, string customPath) {

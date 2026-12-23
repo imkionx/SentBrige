@@ -51,6 +51,19 @@ namespace SentBrige {
                 list.SelectedIndex = 0;
                 var flags = BindingFlags.NonPublic | BindingFlags.Instance;
                 var type = form.GetType();
+                var expected = "https://raw.githubusercontent.com/imkionx/SentBrige/v" + Build.Version + "/dist/SentBrige.user.js";
+                Require(Browser.InstallUrl == expected, "versioned GitHub HTTPS URL");
+                list.SelectedIndex = 2;
+                type.GetField("custom",flags).SetValue(form, Assembly.GetExecutingAssembly().Location);
+                var install = form.Controls.OfType<Button>().Single(b => b.Text == "安装或更新");
+                var receipt = ".work/setup/navigation.txt";
+                if (File.Exists(receipt)) File.Delete(receipt);
+                install.PerformClick();
+                Require(type.GetField("package",flags).GetValue(form) == null, "installation starts no listener");
+                for (int i=0; i<100 && !File.Exists(receipt); i++) System.Threading.Thread.Sleep(50);
+                Require(File.ReadAllText(receipt) == expected, "custom browser received the exact HTTPS URL");
+                Console.WriteLine("OK: custom browser opens GitHub directly without a loopback server.");
+                list.SelectedIndex = 0;
                 object package = type.GetProperty("Package",flags).GetValue(form,null);
                 package.GetType().GetField("Verified",flags).SetValue(package,true);
                 type.GetMethod("CheckResult",flags).Invoke(form,null);
@@ -92,12 +105,12 @@ namespace SentBrige {
         static void CheckServer() {
             string url;
             using (var local = new LocalPackage()) {
-                url = local.ScriptUrl;
+                url = local.CheckUrl;
                 string origin = new Uri(url).GetLeftPart(UriPartial.Authority);
                 Require(origin.StartsWith("http://127.0.0.1:"), "loopback");
-                string js = Fetch(url,"GET",null,200);
-                Require(js.Replace("// @downloadURL  none\n","") == Encoding.UTF8.GetString(LocalPackage.Original), "transport header");
-                Fetch(url,"HEAD",null,200);
+                string removed = new Uri(new Uri(url), "SentBrige.user.js").ToString();
+                Fetch(removed,"GET",null,404);
+                Fetch(removed,"HEAD",null,404);
                 Fetch(origin+"/SentBrige.user.js","GET",null,404);
                 Fetch(local.PermissionUrl,"GET",null,404);
                 Require(Fetch(local.CheckUrl,"GET",null,200).Contains("v"+Build.Version), "verification page");
@@ -113,7 +126,7 @@ namespace SentBrige {
             try { Fetch(url,"GET",null,200); }
             catch (WebException) { closed=true; }
             Require(closed,"closed port");
-            Console.WriteLine("OK: loopback, script, HEAD, version checks, invalid requests and shutdown.");
+            Console.WriteLine("OK: verification only, no script serving, version checks, invalid requests and shutdown.");
         }
 
         static void CheckPermissions() {
@@ -126,12 +139,12 @@ namespace SentBrige {
                 Require(html.Contains("<title>" + local.PermissionTitle + "</title>") &&
                     html.Contains("<code>" + browser.Details + "</code>"), "tab marker and fallback address");
                 Fetch(url,"HEAD",null,200);
-                Fetch(local.ScriptUrl,"GET",null,404);
+                Fetch(new Uri(new Uri(url), "SentBrige.user.js").ToString(),"GET",null,404);
                 Fetch(local.CheckUrl,"GET",null,404);
                 Require(PermissionNavigation.MatchesPage(url,url) &&
                     PermissionNavigation.MatchesPage(url.Substring(7),url), "full and abbreviated address bars");
                 foreach (string other in new[]{null, "", second.PermissionUrl, url+"x", "https://example.org/"+url,
-                                                local.ScriptUrl, browser.Details, "about:blank"})
+                                                Browser.InstallUrl, browser.Details, "about:blank"})
                     Require(!PermissionNavigation.MatchesPage(other,url), "never replace a different address");
             }
             Console.WriteLine("OK: permission page isolation, unique marker, exact address checks and fallback.");
@@ -140,10 +153,16 @@ namespace SentBrige {
         [STAThread]
         static int Main(string[] args) {
             try {
+                if (args.Length == 1 && args[0].Contains("://")) {
+                    var file = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "navigation.txt");
+                    File.WriteAllText(file + ".tmp", args[0]);
+                    File.Move(file + ".tmp", file);
+                    return 0;
+                }
                 if (args[0] == "--serve") {
                     using (var permissions = new LocalPackage(new Browser(0,null)))
                     using (var local = new LocalPackage()) {
-                        Console.WriteLine(local.ScriptUrl);
+                        Console.WriteLine(Browser.InstallUrl);
                         Console.WriteLine(local.CheckUrl);
                         Console.WriteLine(permissions.PermissionUrl);
                         Console.ReadLine();

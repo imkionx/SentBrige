@@ -46,6 +46,7 @@ namespace SentBrige {
             browserInfo = AddLabel("",148,155,465,22,12,false,Design.Muted);
 
             Row(0, "安装篡改猴", "在官方商店确认添加扩展。已有版本由浏览器更新。", "打开商店", () => {
+                monitor.Stop();
                 var browser = Selected();
                 browser.Open(browser.Store);
                 Note("在商店确认添加 Tampermonkey。若显示已安装，继续第 2 步。");
@@ -55,16 +56,16 @@ namespace SentBrige {
                 Clipboard.SetText(Selected().Details);
                 Note("已复制权限页地址。请粘贴到所选浏览器的地址栏并回车。");
             },false,true);
-            Row(2, "安装句桥 SentBrige  v" + Build.Version, "在篡改猴中确认安装或更新。未弹窗时可导出脚本。", "安装或更新", () => {
-                Reset();
-                var browser = Selected();
-                browser.Open(Package.ScriptUrl);
-                Note("请确认安装或更新同名脚本。完成后点击“验证版本”。");
-            });
-            AddButton("导出脚本", 330,358,86,26,Export,false,true);
+            Row(2, "安装句桥 SentBrige  v" + Build.Version, "从 GitHub 安装，在篡改猴中核对版本并确认。", "安装或更新", OpenInstall);
+            AddButton("复制链接", 330,358,66,26,() => {
+                monitor.Stop();
+                Clipboard.SetText(Browser.InstallUrl);
+                Note("已复制 GitHub 安装链接。可粘贴至篡改猴管理面板的“实用工具 → 从 URL 安装”。");
+            },false,true);
+            AddButton("导出脚本", 399,358,66,26,Export,false,true);
             Row(3,"检查安装结果","打开本机验证页，确认当前浏览器已运行目标版本。","验证版本", () => {
-                // Leave the installation link available while the manager is fetching it.
                 var browser = Selected();
+                monitor.Stop();
                 Package.Verified = false;
                 verified = false;
                 browser.Open(Package.CheckUrl);
@@ -166,6 +167,7 @@ namespace SentBrige {
         }
 
         void Export() {
+            monitor.Stop();
             using (var dialog = new SaveFileDialog { Title="导出句桥 SentBrige 脚本", Filter="用户脚本 (*.user.js)|*.user.js",
                     FileName="SentBrige.user.js", OverwritePrompt=true, RestoreDirectory=true }) {
                 if (dialog.ShowDialog(this) != DialogResult.OK) return;
@@ -175,6 +177,13 @@ namespace SentBrige {
         }
 
         LocalPackage Package { get { return package ?? (package = new LocalPackage()); } }
+
+        void OpenInstall() {
+            var browser = Selected();
+            Reset();
+            browser.Open(Browser.InstallUrl);
+            Note("请在篡改猴中确认。若只显示源码，可复制链接从 URL 安装，或导出脚本离线导入。");
+        }
 
         void CheckResult() {
             if (package != null && package.Verified) {

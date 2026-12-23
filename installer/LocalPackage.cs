@@ -19,11 +19,8 @@ namespace SentBrige {
         }
 
         internal static readonly byte[] Original = Resource("SentBrige.user.js");
-        // A temporary local URL must never become the user's automatic update source.
-        static readonly byte[] LocalCopy = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(Original)
-            .Replace("// ==/UserScript==", "// @downloadURL  none\n// ==/UserScript=="));
         static readonly byte[] CheckPage = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(Resource("check.html"))
-            .Replace("{{version}}", Build.Version));
+            .Replace("{{version}}", Build.Version).Replace("{{installUrl}}", Browser.InstallUrl));
         readonly byte[] permissionPage;
         readonly TcpListener listener = new TcpListener(IPAddress.Loopback, 0);
         readonly string prefix = "/" + Guid.NewGuid().ToString("N") + "/";
@@ -31,7 +28,6 @@ namespace SentBrige {
         volatile bool stopped;
         internal volatile bool Verified;
 
-        internal string ScriptUrl { get { return "http://" + host + prefix + "SentBrige.user.js"; } }
         internal string CheckUrl { get { return "http://" + host + prefix + "check"; } }
         internal string PermissionUrl { get { return "http://" + host + prefix + "permissions"; } }
         internal readonly string PermissionTitle;
@@ -91,8 +87,6 @@ namespace SentBrige {
                             if ((head || method == "GET") && path == prefix + "permissions")
                                 Reply(stream, "200 OK", permissionPage, "text/html", head);
                             else Reply(stream, "404 Not Found");
-                        } else if ((head || method == "GET") && path == prefix + "SentBrige.user.js") {
-                            Reply(stream, "200 OK", LocalCopy, "application/javascript", head);
                         } else if ((head || method == "GET") && path == prefix + "check") {
                             Reply(stream, "200 OK", CheckPage, "text/html", head);
                         } else if (method == "POST" && origin == "http://" + host &&
