@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         句桥 SentBrige
 // @namespace    urn:sentbrige:bilingual-reader
-// @version      1.0.14
+// @version      1.0.15
 // @description  逐句双语排版、同色词组下划线与悬停连线。默认自动翻译，中文标题页手动开启。
 // @description:en Sentence pairs, color-coded phrases and hover links. On-device translation by default.
 // @license      MIT
@@ -478,7 +478,16 @@ class TranslatorClient {
     const results = [];
     for (const text of texts) {
       this.signal.throwIfAborted();
-      const translated = await translate(text);
+      const recover = async (value, depth = 0) => {
+        try { return await translate(value); } catch (error) {
+          if (error?.name !== 'UnknownError' || this.signal.aborted || depth >= 2) throw error;
+          const cuts = [...value.matchAll(/\s+/g)].filter(m => m.index > 0 && m.index + m[0].length < value.length);
+          if (!cuts.length) throw error;
+          const cut = cuts.reduce((a, b) => Math.abs(b.index - value.length / 2) < Math.abs(a.index - value.length / 2) ? b : a);
+          return (await recover(value.slice(0, cut.index), depth + 1)) + ' ' + (await recover(value.slice(cut.index + cut[0].length), depth + 1));
+        }
+      };
+      const translated = await recover(text);
       const dictionary = new Map();
       if (this.config.underline || this.config.curves) {
         const tokens = [...new Set(words(text, from).map(w => w.text))].slice(0, 64);
@@ -631,7 +640,7 @@ class TranslationQueue {
   pump() {
     clearTimeout(this.timer);
     this.timer = null;
-    const max = { edge: 2, baidu: 16, ai: 3 }[this.config.service] || 16;
+    const max = { edge: 1, baidu: 16, ai: 3 }[this.config.service] || 16;
     while (!this.stopped && !this.signal.aborted && this.active < this.concurrency && this.waiting.length) {
       const batch = [];
       let size = 0;
@@ -654,8 +663,14 @@ class TranslationQueue {
   async run(batch) {
     this.active++;
     try {
-      const rows = await this.client.translate(batch.map(j => j.text), batch[0].from);
+      const rows = await this.client.translate(batch.map(j => j.text), batch[0].from).catch(async error => {
+        if (this.config.service !== 'edge' || error?.name !== 'UnknownError' || this.signal.aborted) throw error;
+        await new Promise(resolve => setTimeout(resolve, 250));
+        this.signal.throwIfAborted();
+        return this.client.translate(batch.map(j => j.text), batch[0].from);
+      });
       this.signal.throwIfAborted();
+      this.edgeFailures = 0;
       rows.forEach((row, i) => {
         const job = batch[i];
         const from = languageTag(row.detected) || job.from;
@@ -666,11 +681,17 @@ class TranslationQueue {
         job.resolve(result);
       });
     } catch (error) {
-      for (const job of batch) job.reject(error);
-      if (!this.signal.aborted && !this.stopped) {
-        this.stopped = true;
-        this.cancel();
-        this.fail(error instanceof ReaderError ? error.message : '翻译未完成，请检查语言和接口后重试。');
+      if (this.config.service === 'edge' && error?.name === 'UnknownError' && !this.signal.aborted && (this.edgeFailures = (this.edgeFailures || 0) + 1) < 3) {
+        batch[0].resolve(null);
+        this.fail('部分文字翻译失败，其余内容继续翻译；可重试或更换接口。', true);
+      } else {
+
+        for (const job of batch) job.reject(error);
+        if (!this.signal.aborted && !this.stopped) {
+          this.stopped = true;
+          this.cancel();
+          this.fail(error instanceof ReaderError ? error.message : '翻译未完成，请检查语言和接口后重试。');
+        }
       }
     } finally {
       this.active--;
@@ -1281,8 +1302,8 @@ class Reader {
     this.records = new Map();
     this.dirty = new Set();
     this.scans = new Set();
-    this.queue = new TranslationQueue(config, signal, msg => this.update(msg), msg => {
-      this.error = msg;
+    this.queue = new TranslationQueue(config, signal, msg => this.update(msg), (msg, partial = false) => {
+      if (partial) this.partial = msg; else this.error = msg;
       this.update();
     });
     this.markers = new Markers(config, svg, signal);
@@ -1333,7 +1354,7 @@ class Reader {
 
   update(message = '') {
     if (!this.controller.signal.aborted) this.status({
-      count: this.count, pending: this.pending, error: this.error, message
+      count: this.count, pending: this.pending, error: this.error || this.partial, message
     });
   }
 
@@ -1832,7 +1853,7 @@ class Panel {
     this.config = config;
     const host = element('jq-reader-ui');
     if (location.hostname === '127.0.0.1' && /^\/[a-f0-9]{32}\/check$/.test(location.pathname)) {
-      host.dataset.version = '1.0.14';
+      host.dataset.version = '1.0.15';
     }
     host.setAttribute('translate', 'no');
     document.documentElement.append(host);
@@ -1877,7 +1898,7 @@ class Panel {
     const logo = element('div', 'logo');
     logo.append(icon('brand'));
     const name = element('div');
-    name.append(element('div', 'title', BRAND), element('div', 'sub', '双语对照阅读 · v1.0.14'));
+    name.append(element('div', 'title', BRAND), element('div', 'sub', '双语对照阅读 · v1.0.15'));
     const identity = element('div', 'identity');
     identity.append(logo, name);
     header.append(identity, action('关闭设置', 'quiet', () => this.close(), 'close'));
@@ -2036,7 +2057,7 @@ function startSentBrige() {
   if (!document.body || window.top !== window || !document.documentElement.matches('html')) return;
   // Keep the installer's temporary navigation tab free of reader UI and requests.
   if (location.hostname === '127.0.0.1' && /^\/[a-f0-9]{32}\/permissions$/.test(location.pathname)) return;
-  console.info('[' + BRAND + '] v1.0.14');
+  console.info('[' + BRAND + '] v1.0.15');
   // Keep the original per-site keys when upgrading an existing script in place.
   const storageKey = 'juqiao:v1:' + location.origin;
   const isChinese = () => hasChineseTitle(document.title, document.documentElement.lang);

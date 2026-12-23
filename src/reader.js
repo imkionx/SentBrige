@@ -396,8 +396,8 @@ export class Reader {
     this.records = new Map();
     this.dirty = new Set();
     this.scans = new Set();
-    this.queue = new TranslationQueue(config, signal, msg => this.update(msg), msg => {
-      this.error = msg;
+    this.queue = new TranslationQueue(config, signal, msg => this.update(msg), (msg, partial = false) => {
+      if (partial) this.partial = msg; else this.error = msg;
       this.update();
     });
     this.markers = new Markers(config, svg, signal);
@@ -448,7 +448,7 @@ export class Reader {
 
   update(message = '') {
     if (!this.controller.signal.aborted) this.status({
-      count: this.count, pending: this.pending, error: this.error, message
+      count: this.count, pending: this.pending, error: this.error || this.partial, message
     });
   }
 

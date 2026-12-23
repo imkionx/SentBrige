@@ -61,7 +61,7 @@ export class TranslationQueue {
   pump() {
     clearTimeout(this.timer);
     this.timer = null;
-    const max = { edge: 2, baidu: 16, ai: 3 }[this.config.service] || 16;
+    const max = { edge: 1, baidu: 16, ai: 3 }[this.config.service] || 16;
     while (!this.stopped && !this.signal.aborted && this.active < this.concurrency && this.waiting.length) {
       const batch = [];
       let size = 0;
@@ -84,8 +84,14 @@ export class TranslationQueue {
   async run(batch) {
     this.active++;
     try {
-      const rows = await this.client.translate(batch.map(j => j.text), batch[0].from);
+      const rows = await this.client.translate(batch.map(j => j.text), batch[0].from).catch(async error => {
+        if (this.config.service !== 'edge' || error?.name !== 'UnknownError' || this.signal.aborted) throw error;
+        await new Promise(resolve => setTimeout(resolve, 250));
+        this.signal.throwIfAborted();
+        return this.client.translate(batch.map(j => j.text), batch[0].from);
+      });
       this.signal.throwIfAborted();
+      this.edgeFailures = 0;
       rows.forEach((row, i) => {
         const job = batch[i];
         const from = languageTag(row.detected) || job.from;
@@ -96,11 +102,17 @@ export class TranslationQueue {
         job.resolve(result);
       });
     } catch (error) {
-      for (const job of batch) job.reject(error);
-      if (!this.signal.aborted && !this.stopped) {
-        this.stopped = true;
-        this.cancel();
-        this.fail(error instanceof ReaderError ? error.message : '翻译未完成，请检查语言和接口后重试。');
+      if (this.config.service === 'edge' && error?.name === 'UnknownError' && !this.signal.aborted && (this.edgeFailures = (this.edgeFailures || 0) + 1) < 3) {
+        batch[0].resolve(null);
+        this.fail('部分文字翻译失败，其余内容继续翻译；可重试或更换接口。', true);
+      } else {
+
+        for (const job of batch) job.reject(error);
+        if (!this.signal.aborted && !this.stopped) {
+          this.stopped = true;
+          this.cancel();
+          this.fail(error instanceof ReaderError ? error.message : '翻译未完成，请检查语言和接口后重试。');
+        }
       }
     } finally {
       this.active--;

@@ -171,7 +171,16 @@ export class TranslatorClient {
     const results = [];
     for (const text of texts) {
       this.signal.throwIfAborted();
-      const translated = await translate(text);
+      const recover = async (value, depth = 0) => {
+        try { return await translate(value); } catch (error) {
+          if (error?.name !== 'UnknownError' || this.signal.aborted || depth >= 2) throw error;
+          const cuts = [...value.matchAll(/\s+/g)].filter(m => m.index > 0 && m.index + m[0].length < value.length);
+          if (!cuts.length) throw error;
+          const cut = cuts.reduce((a, b) => Math.abs(b.index - value.length / 2) < Math.abs(a.index - value.length / 2) ? b : a);
+          return (await recover(value.slice(0, cut.index), depth + 1)) + ' ' + (await recover(value.slice(cut.index + cut[0].length), depth + 1));
+        }
+      };
+      const translated = await recover(text);
       const dictionary = new Map();
       if (this.config.underline || this.config.curves) {
         const tokens = [...new Set(words(text, from).map(w => w.text))].slice(0, 64);

@@ -149,3 +149,55 @@ test('local retry is bounded and respects cancellation', async () => {
   await assert.rejects(other.local(['first'], 'zh-Hans'), { name: 'AbortError' });
   assert.equal(abortOpens, 1);
 });
+
+test('Edge queue isolates a failed text after retry', async () => {
+  const ctrl = new AbortController();
+  const notices = [], calls = [];
+  const queue = new TranslationQueue(settings('edge', {}, { source: 'en', target: 'zh-Hans', underline: false, curves: false }), ctrl.signal, () => {}, (...args) => notices.push(args));
+  queue.client.translate = async (texts, from) => { calls.push(texts[0]); if (texts[0] === 'bad' || (texts[0] === 'first' && calls.filter(x => x === 'first').length === 1)) throw new DOMException('failed', 'UnknownError'); return [{ text: '译文', detected: from, dictionary: new Map() }]; };
+  const [first, bad, later] = await Promise.all(['first', 'bad', 'later'].map(value => queue.get(value, 'en', ctrl.signal)));
+  assert.ok(first); assert.equal(bad, null); assert.ok(later);
+  assert.equal(calls.filter(value => value === 'bad').length, 2); assert.equal(calls.filter(value => value === 'first').length, 2);
+  assert.equal(notices.length, 1); assert.equal(notices[0][1], true); assert.ok(!queue.stopped);
+});
+
+test('Edge queue stops on repeated errors and cancels waiting jobs', async () => {
+  const ctrl = new AbortController(), notices = [];
+  const queue = new TranslationQueue(settings('edge', {}, { source: 'en', target: 'zh-Hans' }), ctrl.signal, () => {}, (...args) => notices.push(args));
+  queue.client.translate = async () => { throw new DOMException('failed', 'UnknownError'); };
+  const results = await Promise.allSettled(['one', 'two', 'three', 'four'].map(value => queue.get(value, 'en', ctrl.signal)));
+  assert.deepEqual(results.map(result => result.status), ['fulfilled', 'fulfilled', 'rejected', 'rejected']);
+  assert.equal(results[0].value, null); assert.equal(results[1].value, null);
+  assert.equal(results[2].reason.name, 'UnknownError'); assert.equal(results[3].reason.name, 'AbortError');
+  assert.equal(queue.stopped, true); assert.equal(notices.length, 3); assert.equal(notices[2][1], undefined);
+});
+
+test('Edge queue retry delay respects cancellation', async () => {
+  const ctrl = new AbortController(), notices = []; let calls = 0;
+  const queue = new TranslationQueue(settings('edge', {}, { source: 'en', target: 'zh-Hans' }), ctrl.signal, () => {}, (...args) => notices.push(args));
+  queue.client.translate = async () => { calls++; setTimeout(() => ctrl.abort(), 10); throw new DOMException('failed', 'UnknownError'); };
+  await assert.rejects(queue.get('one', 'en', ctrl.signal), { name: 'AbortError' });
+  assert.equal(calls, 1); assert.equal(notices.length, 0);
+});
+
+test('local splits a sentence after bounded UnknownError retries', async () => {
+  const ctrl = new AbortController(), calls = [];
+  const api = client(settings('edge', {}, { underline: false, curves: false }), ctrl.signal);
+  api.openSession = async () => ({ destroy() {}, async translate(value) { calls.push(value); if (value === 'alpha beta gamma delta') throw new DOMException('failed', 'UnknownError'); return '[' + value + ']'; } });
+  const rows = await api.local(['alpha beta gamma delta'], 'en');
+  assert.equal(rows[0].text, '[alpha beta] [gamma delta]');
+  assert.deepEqual(calls, ['alpha beta gamma delta', 'alpha beta gamma delta', 'alpha beta', 'gamma delta']);
+});
+
+test('local retries at most two split levels', async () => {
+  const ctrl = new AbortController(), calls = [];
+  const api = client(settings('edge', {}, { underline: false, curves: false }), ctrl.signal);
+  api.openSession = async () => ({ destroy() {}, async translate(value) { calls.push(value); if (value === 'alpha beta gamma delta' || value === 'alpha beta') throw new DOMException('failed', 'UnknownError'); return '[' + value + ']'; } });
+  const rows = await api.local(['alpha beta gamma delta'], 'en');
+  assert.equal(rows[0].text, '[alpha] [beta] [gamma delta]');
+  assert.deepEqual(calls, ['alpha beta gamma delta', 'alpha beta gamma delta', 'alpha beta', 'alpha beta', 'alpha', 'beta', 'gamma delta']);
+  const failed = client(settings('edge', {}, { underline: false, curves: false }), ctrl.signal), attempts = [];
+  failed.openSession = async () => ({ destroy() {}, async translate(value) { attempts.push(value); throw new DOMException('failed', 'UnknownError'); } });
+  await assert.rejects(failed.local(['one two three four five six seven eight'], 'en'), { name: 'UnknownError' });
+  assert.equal(attempts.length, 6);
+})
