@@ -1,18 +1,24 @@
 # 句桥 SentBrige
 
-**简体中文** · [English](README.en.md)　|　[安装脚本](https://raw.githubusercontent.com/imkionx/SentBrige/v1.0.13/dist/SentBrige.user.js) · [Windows 安装器](https://github.com/imkionx/SentBrige/releases/download/v1.0.13/SentBrige-Setup-1.0.13.exe) · [全部版本](https://github.com/imkionx/SentBrige/releases)
+**简体中文** · [English](README.en.md)　|　[安装插件](https://raw.githubusercontent.com/imkionx/SentBrige/v1.0.14/dist/SentBrige.user.js) · [Windows 安装器](https://github.com/imkionx/SentBrige/releases/download/v1.0.14/SentBrige-Setup-1.0.14.exe) · [全部版本](https://github.com/imkionx/SentBrige/releases)
 
-句桥是一款用于网页双语阅读的 Tampermonkey 脚本。读文章、看评论或观看带文字弹幕的视频时，原文在上，译文在下。默认使用 Edge 本机翻译，目标语言为简体中文，可在设置中切换语言和翻译服务。
+句桥是一款用于网页双语阅读的 Tampermonkey 插件。读文章、看评论或观看带文字弹幕的视频时，原文在上，译文在下。默认使用 Edge 本机翻译，目标语言为简体中文，可在设置中切换语言和翻译服务。
 
-SentBrige is a Tampermonkey userscript for reading articles, comments and supported live video overlays in two languages. It places each translation below the original and uses on-device translation in Edge by default. [Read the English guide →](README.en.md)
+SentBrige is a Tampermonkey plugin for reading articles, comments and supported live video overlays in two languages. It places each translation below the original and uses on-device translation in Edge by default. [Read the English guide →](README.en.md)
 
 **试着读下面这句。** 英语里的 `turn` 和 `off` 被其他词隔开，中文只用了“关掉”两个字。两边对应的词组有相同颜色的下划线。指向“关掉”，就能看到两条曲线分别连到 `turn` 和 `off`。
 
 ![句桥演示。悬停在 off 上时，turn 和 off 同时高亮，两条曲线连向“关掉”](docs/preview.png)
 
-**离线试用**　下载并解压 [完整包](https://github.com/imkionx/SentBrige/releases/download/v1.0.13/SentBrige-1.0.13.zip)，用桌面浏览器打开 `SentBrige/docs/demo.html`。悬停在 `off` 或“关掉”上，再点“追加段落”。[示例页](docs/demo.html)直接运行发布脚本，使用固定的英中译文和词组数据，无需联网或安装扩展。
+**离线试用**　下载并解压 [完整包](https://github.com/imkionx/SentBrige/releases/download/v1.0.14/SentBrige-1.0.14.zip)，用桌面浏览器打开 `SentBrige/docs/demo.html`。悬停在 `off` 或“关掉”上，再点“追加段落”。[示例页](docs/demo.html)直接运行插件发布文件，使用固定的英中译文和词组数据，无需联网或安装扩展。
 
-## 从 v1.0.9 升级到 v1.0.13
+## v1.0.14 更新内容
+
+- 搜索框上方用于显示相同输入内容的镜像文字不再重复翻译，输入框内容保持原样。
+- 当网页只改变颜色、样式或无障碍标记，文字和布局未变时，保留已有译文，减少闪动。新显示的内容仍会补译。
+- 限高导航栏内的双排标签会根据可用高度调整字号，减少译文被裁切的问题。
+
+## v1.0.10 至 v1.0.13 的主要改进
 
 - **实时双排弹幕**　对支持的文字弹幕，句桥会在播放器准备弹幕时优先请求翻译，保持原有轨迹和尺寸。播放器复用同一条弹幕的位置时，旧译文会立即清除。
 - **修复刷新后导航消失的问题**　开启翻译刷新页面时，句桥会等待带有服务端渲染标记的区域完成初始化。固定导航保持双排，长译文不再挤开相邻按钮。
@@ -22,21 +28,21 @@ SentBrige is a Tampermonkey userscript for reading articles, comments and suppor
 
 ## 安装与启用
 
-已有篡改猴时，直接安装单文件脚本即可。首次使用 Windows 安装向导时，浏览器仍会要求你确认扩展及脚本的安装。两种方式安装的是同一份脚本，任选一种即可。
+已有篡改猴时，可直接安装句桥插件。Windows 用户也可以用安装向导，跟随浏览器提示确认安装篡改猴和句桥。两种方式任选其一。
 
 ### 已有篡改猴
 
 1. 在 [Tampermonkey（篡改猴）](https://www.tampermonkey.net/) 扩展详情中允许用户脚本，并授予要阅读的网站访问权限。
-2. 打开 [SentBrige.user.js v1.0.13](https://raw.githubusercontent.com/imkionx/SentBrige/v1.0.13/dist/SentBrige.user.js)，核对名称和版本后确认安装。若只看到文本或下载提示，在篡改猴管理面板新建脚本，用[完整源码](dist/SentBrige.user.js)替换模板，按 `Ctrl+S` 保存。
+2. 打开 [SentBrige.user.js v1.0.14](https://raw.githubusercontent.com/imkionx/SentBrige/v1.0.14/dist/SentBrige.user.js)，核对名称和版本后确认安装。若只看到文本或下载提示，在篡改猴管理面板新建脚本，用[完整源码](dist/SentBrige.user.js)替换模板，按 `Ctrl+S` 保存。
 3. 刷新英文标题的网页，点击右下角紫色图标。可在「翻译设置」中调整目标语言、接口和样式，点击「保存并应用」。
 
 ### Windows 安装向导
 
-下载 [SentBrige-Setup-1.0.13.exe](https://github.com/imkionx/SentBrige/releases/download/v1.0.13/SentBrige-Setup-1.0.13.exe)。安装器未签名，可先对照 [SHA-256 校验值](https://github.com/imkionx/SentBrige/releases/download/v1.0.13/SHA256SUMS-1.0.13.txt)核验文件。默认选择 Edge，也可选 Chrome 或指定兼容的 Chromium 浏览器。在浏览器中确认添加篡改猴、允许用户脚本并确认安装或更新句桥。点击「验证版本」，看到成功提示后点击「完成安装」退出。详见[安装向导与常见问题](docs/installer.md)。
+下载 [SentBrige-Setup-1.0.14.exe](https://github.com/imkionx/SentBrige/releases/download/v1.0.14/SentBrige-Setup-1.0.14.exe)。安装器未签名，可先对照 [SHA-256 校验值](https://github.com/imkionx/SentBrige/releases/download/v1.0.14/SHA256SUMS-1.0.14.txt)核验文件。默认选择 Edge，也可选 Chrome 或指定兼容的 Chromium 浏览器。在浏览器中确认添加篡改猴、允许用户脚本并确认安装或更新句桥。点击「验证版本」，看到成功提示后点击「完成安装」退出。详见[安装向导与常见问题](docs/installer.md)。
 
-**已安装句桥 SentBrige**　打开上方的脚本安装链接，或在向导中选择“安装或更新”。在篡改猴中确认更新并刷新网页，在句桥面板顶部核对版本。若仍显示旧版本，请检查浏览器使用的个人资料和脚本列表。
+**已安装句桥 SentBrige**　打开上方的插件安装链接，或在向导中选择“安装或更新”。在篡改猴中确认更新并刷新网页，在句桥面板顶部核对版本。若仍显示旧版本，请检查浏览器使用的个人资料和已安装列表。
 
-**从 v1.0.3 或更早版本升级**　脚本已更名为「句桥 SentBrige」。建议先备份，再在篡改猴中打开原脚本，用[新版源码](dist/SentBrige.user.js)全文替换并保存。新版沿用旧版的站点设置键。如果安装后列表里出现两个版本，请停用旧版，避免重复翻译。
+**从 v1.0.3 或更早版本升级**　插件已更名为「句桥 SentBrige」。建议先备份，再在篡改猴中打开旧版句桥，用[新版源码](dist/SentBrige.user.js)全文替换并保存。新版沿用旧版的站点设置键。如果安装后列表里出现两个版本，请停用旧版，避免重复翻译。
 
 ### 第一次阅读
 
@@ -44,7 +50,7 @@ SentBrige is a Tampermonkey userscript for reading articles, comments and suppor
 
 **翻译开关**　刷新普通 HTTP 或 HTTPS 网页即可使用。非中文标题页默认开启。中文标题页首次默认关闭，点击右下角的紫色图标，开启“本站中文页双语”。**手动开启一次，刷新、重开浏览器和访问本站其他中文标题页都会保持开启，直到手动关闭。** 两类页面的开关分别记忆，不同协议、域名或端口各自保存。升级会保留已有的普通页面开关。
 
-默认使用 [Edge 内置 Translator API](https://learn.microsoft.com/en-us/microsoft-edge/web-ai/translator-api) 在本机翻译成简体中文。首次使用某个语言对时可能需要点击“重试”下载模型。若浏览器、设备、页面或语言对不支持，请手动切换服务。脚本不会自行切换到云端。
+默认使用 [Edge 内置 Translator API](https://learn.microsoft.com/en-us/microsoft-edge/web-ai/translator-api) 在本机翻译成简体中文。首次使用某个语言对时可能需要点击“重试”下载模型。若浏览器、设备、页面或语言对不支持，请手动切换服务。句桥不会自行切换到云端。
 
 ## 阅读体验
 
@@ -66,7 +72,7 @@ SentBrige is a Tampermonkey userscript for reading articles, comments and suppor
 | 自定义 API | 完整地址，可选令牌 | 支持返回 `pairs` |
 | AI · Chat Completions | 完整地址、模型名称，可选令牌 | 请求模型直接给出译文和词组 |
 
-详见 [接口配置与 JSON 示例](docs/api.md)。外部服务会收到待译文字，可能产生费用。请仅在可信网页上配置受限密钥，避免在含敏感信息的站点启用远程翻译。密钥保存在油猴脚本存储中，脚本没有另外加密。
+详见 [接口配置与 JSON 示例](docs/api.md)。外部服务会收到待译文字，可能产生费用。请仅在可信网页上配置受限密钥，避免在含敏感信息的站点启用远程翻译。密钥保存在篡改猴为句桥提供的存储空间中，句桥没有另外加密。
 
 ## 适用范围
 
@@ -74,7 +80,7 @@ SentBrige is a Tampermonkey userscript for reading articles, comments and suppor
 
 ## 本地构建
 
-Node.js 22 或更高版本即可构建和运行单元测试，发布脚本无第三方运行时依赖。
+Node.js 22 或更高版本即可构建和运行单元测试，插件无第三方运行时依赖。
 
 ```sh
 node scripts/build.mjs
@@ -86,8 +92,8 @@ node scripts/build.mjs --check
 
 | 位置 | 内容 |
 | --- | --- |
-| [src/](src/) | 脚本元数据、语言处理、对齐、接口、队列、页面排版和设置 |
-| [dist/](dist/) | 可直接安装的单文件脚本 |
+| [src/](src/) | 插件元数据、语言处理、对齐、接口、队列、页面排版和设置 |
+| [dist/](dist/) | 可直接安装的单文件插件 |
 | [installer/](installer/) | Windows 安装向导、浏览器选择与本机验证页 |
 | [scripts/](scripts/) | 构建工具 |
 | [tests/](tests/) | 单元测试、浏览器回归及真实 Edge 模型测试 |

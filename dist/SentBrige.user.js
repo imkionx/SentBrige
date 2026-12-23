@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         句桥 SentBrige
 // @namespace    urn:sentbrige:bilingual-reader
-// @version      1.0.13
+// @version      1.0.14
 // @description  逐句双语排版、同色词组下划线与悬停连线。默认自动翻译，中文标题页手动开启。
 // @description:en Sentence pairs, color-coded phrases and hover links. On-device translation by default.
 // @license      MIT
@@ -948,8 +948,28 @@ function clipped(style) {
   return style.clipPath === 'inset(50%)' || style.clip === 'rect(0px, 0px, 0px, 0px)';
 }
 
+// Do not translate a visual mirror of an editable value, even when it is aria-hidden.
+function inputMirror(el) {
+  const mirror = closestAcross(el, '[aria-hidden="true"]');
+  if (!mirror) return false;
+  const source = mirror.textContent.replace(/\s+/g, ' ').trim();
+  if (!source) return false;
+  const a = mirror.getBoundingClientRect();
+  for (let parent = mirror.parentElement, depth = 0; parent && depth < 2; parent = parent.parentElement, depth++) {
+    for (const input of parent.querySelectorAll('input, textarea, [contenteditable]')) {
+      if (mirror.contains(input)) continue;
+      if (!('value' in input) && !input.isContentEditable) continue;
+      const value = (input.value ?? input.textContent).replace(/\s+/g, ' ').trim();
+      if (value !== source) continue;
+      const b = input.getBoundingClientRect();
+      if (a.width && a.height && b.width && b.height && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) return true;
+    }
+  }
+  return false;
+}
 function visible(el) {
   if (!el?.isConnected || closestAcross(el, OMIT) || el.isContentEditable) return false;
+  if (inputMirror(el)) return false;
   // aria-hidden affects assistive technology, not the visual rendering of a node.
   const style = getComputedStyle(el);
   if (clipped(style)) return false;
@@ -964,6 +984,8 @@ function visible(el) {
   return true;
 }
 
+// Cosmetic class and style changes should not discard a valid translation.
+function layoutState(root) { return JSON.stringify([root, ...root.querySelectorAll('*')].filter(el => !el.closest('jq-translation')).map(el => { const s = getComputedStyle(el); return [s.display, s.whiteSpace, visible(el)]; })); }
 function collect(record, reader) {
   const { root } = record;
   const runs = [];
@@ -1050,6 +1072,8 @@ function pinnedBar(root) {
     if (el.matches(BAR)) navigation = true;
     if (el.childElementCount >= 2 && (isLayout(style.display) || el.matches('ul,ol') ||
         el.firstElementChild.matches(CONTROL))) group = true;
+    const limit = parseFloat(style.maxHeight);
+    if (navigation && Number.isFinite(limit) && limit > 0 && limit <= 96 && /^(hidden|clip)$/.test(style.overflowY) && el.getBoundingClientRect().width > Math.min(innerWidth / 2, 480)) return true;
     if (style.position !== 'fixed' && style.position !== 'sticky') continue;
     if (!group && !navigation) return false;
     const box = el.getBoundingClientRect();
@@ -1065,10 +1089,23 @@ function pinnedBar(root) {
 function barMetrics(root, inline = false) {
   const style = getComputedStyle(root);
   const box = root.getBoundingClientRect();
-  const height = inline && parseFloat(style.lineHeight) ||
+  let height = inline && parseFloat(style.lineHeight) ||
     (root.clientHeight || box.height) - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
   const width = (root.clientWidth || box.width) - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
   const font = parseFloat(style.fontSize);
+  const control = root.closest(CONTROL);
+  if (control && control !== root) {
+    let navigation = false;
+    for (let n = root; n && !n.matches('body,html'); n = n.parentElement) {
+      navigation ||= n.matches(BAR);
+      const s = getComputedStyle(n), limit = parseFloat(s.maxHeight);
+      if (navigation && Number.isFinite(limit) && limit > 0 && limit <= 96 && /^(hidden|clip)$/.test(s.overflowY) && n.getBoundingClientRect().width > Math.min(innerWidth / 2, 480)) {
+        const cs = getComputedStyle(control);
+        height = Math.max(height, Math.min(font * 2.4, control.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)));
+        break;
+      }
+    }
+  }
   const row = Math.min(font * 1.2, height > 0 ? height / 2 : font);
   return { row, font: Math.min(font, row), width: Math.max(0, width) };
 }
@@ -1504,6 +1541,7 @@ class Reader {
     if (pinnedBar(root)) record.bar = barMetrics(root);
     const runs = collect(record, this);
     if (!runs.length) { this.records.delete(root); return; }
+    record.layoutState = layoutState(root);
     this.pending++;
     this.update();
     try {
@@ -1543,7 +1581,7 @@ class Reader {
           }
           child = parent;
         }
-      } finally { this.observer.takeRecords(); }
+      } finally { record.layoutState = layoutState(root); this.observer.takeRecords(); }
     } catch (error) {
       if (error.name !== 'AbortError' && !this.error && !signal.aborted) {
         this.error = '页面排版失败，请重试或关闭本站双语。';
@@ -1561,8 +1599,10 @@ class Reader {
       const el = asElement(target);
       if (!el || el.closest('jq-reader-ui,head')) continue;
       if ((this.live.has(el) || el.matches(LIVE)) && this.liveComment(el)) continue;
+      // Accessibility state alone does not invalidate text; rescan in case CSS reveals content.
+      if (change.type === 'attributes' && change.attributeName === 'aria-hidden') { this.scan(el); continue; }
       for (let n = el; n; n = n.parentElement) {
-        if (this.records.has(n)) { this.dirty.add(n); break; }
+        if (this.records.has(n)) { const r = this.records.get(n); if (change.type !== 'attributes' || !['class', 'style'].includes(change.attributeName) || !r.layoutState || r.layoutState !== layoutState(n)) this.dirty.add(n); break; }
       }
       if (change.type === 'attributes') {
         if (change.attributeName === 'data-server-rendered') {
@@ -1792,7 +1832,7 @@ class Panel {
     this.config = config;
     const host = element('jq-reader-ui');
     if (location.hostname === '127.0.0.1' && /^\/[a-f0-9]{32}\/check$/.test(location.pathname)) {
-      host.dataset.version = '1.0.13';
+      host.dataset.version = '1.0.14';
     }
     host.setAttribute('translate', 'no');
     document.documentElement.append(host);
@@ -1837,7 +1877,7 @@ class Panel {
     const logo = element('div', 'logo');
     logo.append(icon('brand'));
     const name = element('div');
-    name.append(element('div', 'title', BRAND), element('div', 'sub', '双语对照阅读 · v1.0.13'));
+    name.append(element('div', 'title', BRAND), element('div', 'sub', '双语对照阅读 · v1.0.14'));
     const identity = element('div', 'identity');
     identity.append(logo, name);
     header.append(identity, action('关闭设置', 'quiet', () => this.close(), 'close'));
@@ -1996,7 +2036,7 @@ function startSentBrige() {
   if (!document.body || window.top !== window || !document.documentElement.matches('html')) return;
   // Keep the installer's temporary navigation tab free of reader UI and requests.
   if (location.hostname === '127.0.0.1' && /^\/[a-f0-9]{32}\/permissions$/.test(location.pathname)) return;
-  console.info('[' + BRAND + '] v1.0.13');
+  console.info('[' + BRAND + '] v1.0.14');
   // Keep the original per-site keys when upgrading an existing script in place.
   const storageKey = 'juqiao:v1:' + location.origin;
   const isChinese = () => hasChineseTitle(document.title, document.documentElement.lang);

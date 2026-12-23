@@ -1,16 +1,22 @@
 # SentBrige 句桥
 
-[简体中文](README.md) · **English**　|　[Install userscript](https://raw.githubusercontent.com/imkionx/SentBrige/v1.0.13/dist/SentBrige.user.js) · [Windows installer](https://github.com/imkionx/SentBrige/releases/download/v1.0.13/SentBrige-Setup-1.0.13.exe) · [Releases](https://github.com/imkionx/SentBrige/releases)
+[简体中文](README.md) · **English**　|　[Install plugin](https://raw.githubusercontent.com/imkionx/SentBrige/v1.0.14/dist/SentBrige.user.js) · [Windows installer](https://github.com/imkionx/SentBrige/releases/download/v1.0.14/SentBrige-Setup-1.0.14.exe) · [Releases](https://github.com/imkionx/SentBrige/releases)
 
-SentBrige is a Tampermonkey userscript for reading articles, comments and supported live video overlays in two languages. Each translation appears below the original. By default, Edge translates on your device into Simplified Chinese. You can choose from 16 target languages and switch providers in the settings.
+SentBrige is a Tampermonkey plugin for reading articles, comments and supported live video overlays in two languages. Each translation appears below the original. By default, Edge translates on your device into Simplified Chinese. You can choose from 16 target languages and switch providers in the settings.
 
 **Try reading the example below.** Matching underlines show which phrases go together. Hover over **关掉** to highlight both **turn** and **off**, even though other words come between them. You can also start from the English side.
 
 ![Two curves connect the separate words “turn” and “off” to the Chinese phrase “关掉”.](docs/preview.png)
 
-**Try it offline.** Extract the [full package](https://github.com/imkionx/SentBrige/releases/download/v1.0.13/SentBrige-1.0.13.zip) and open `SentBrige/docs/demo.html` in a desktop browser. Hover over `off`, then click **追加段落** to add a paragraph. The [demo](docs/demo.html) runs the released script with fixed translations and hand-aligned examples. It needs no extension, network access or API key.
+**Try it offline.** Extract the [full package](https://github.com/imkionx/SentBrige/releases/download/v1.0.14/SentBrige-1.0.14.zip) and open `SentBrige/docs/demo.html` in a desktop browser. Hover over `off`, then click **追加段落** to add a paragraph. The [demo](docs/demo.html) runs the released plugin with fixed translations and hand-aligned examples. It needs no extension, network access or API key.
 
-## Changes since v1.0.9
+## What's new in v1.0.14
+
+- Search fields keep their original text. SentBrige skips overlapping copies that some sites use to display the same input.
+- Translations stay in place when a page changes colors, styles or accessibility attributes without changing the text or layout. Newly visible text still gets translated.
+- Two-line labels in height-limited navigation bars use the available space to reduce clipping.
+
+## Highlights from v1.0.10 through v1.0.13
 
 - **Read live video comments in two lines.** SentBrige prioritizes translations as the player prepares supported text overlays. The original and translation move together within the player's existing layout. Late translations are discarded when the player reuses an element.
 - **Keep navigation working on reload.** With translation enabled, SentBrige waits for the page to initialize marked server-rendered sections. Two-line labels in fixed navigation bars keep their original width so long translations leave room for nearby controls.
@@ -20,29 +26,29 @@ SentBrige is a Tampermonkey userscript for reading articles, comments and suppor
 
 ## Install
 
-Choose one installation method. If you already have Tampermonkey, install the userscript directly. The Windows wizard walks you through the browser prompts and installs the same script.
+Choose one installation method. If you already have Tampermonkey, install the plugin directly. The Windows wizard walks you through the browser prompts and installs the same plugin.
 
 ### With Tampermonkey
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/) in your desktop browser. In the extension details, enable **Allow user scripts** and grant access to the sites you want to read.
-2. Open [SentBrige.user.js v1.0.13](https://raw.githubusercontent.com/imkionx/SentBrige/v1.0.13/dist/SentBrige.user.js). Check the name **句桥 SentBrige** and version in the Tampermonkey prompt, then confirm. If the browser displays or downloads the file, create a new script in the Tampermonkey dashboard, replace the template with the [complete script](dist/SentBrige.user.js) and save.
+2. Open [SentBrige.user.js v1.0.14](https://raw.githubusercontent.com/imkionx/SentBrige/v1.0.14/dist/SentBrige.user.js). Check the name **句桥 SentBrige** and version in the Tampermonkey prompt, then confirm. If the browser displays or downloads the file, create a new script in the Tampermonkey dashboard, replace the template with the [full source code](dist/SentBrige.user.js) and save.
 3. Reload an English article on an HTTPS site. Open the purple button at the bottom right. The settings panel is in Chinese. Use the table below to change languages and try the hover links.
 
 ### Windows 10 or 11
 
-Download [SentBrige-Setup-1.0.13.exe](https://github.com/imkionx/SentBrige/releases/download/v1.0.13/SentBrige-Setup-1.0.13.exe). The wizard is unsigned. Before running it, compare the SHA-256 value from PowerShell with the matching line in [SHA256SUMS-1.0.13.txt](https://github.com/imkionx/SentBrige/releases/download/v1.0.13/SHA256SUMS-1.0.13.txt).
+Download [SentBrige-Setup-1.0.14.exe](https://github.com/imkionx/SentBrige/releases/download/v1.0.14/SentBrige-Setup-1.0.14.exe). The wizard is unsigned. Before running it, compare the SHA-256 value from PowerShell with the matching line in [SHA256SUMS-1.0.14.txt](https://github.com/imkionx/SentBrige/releases/download/v1.0.14/SHA256SUMS-1.0.14.txt).
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\SentBrige-Setup-1.0.13.exe
+Get-FileHash -Algorithm SHA256 .\SentBrige-Setup-1.0.14.exe
 ```
 
 1. Launch the [wizard](docs/setup.png). Choose Edge (default), Chrome or a compatible Chromium browser. Use the same browser profile throughout.
 2. Click **打开商店** to add Tampermonkey if needed. Click **打开权限页**, keep the new tab in front and enable **Allow user scripts** in the browser.
-3. Click **安装或更新** and confirm the script in Tampermonkey. Keep the wizard open until you click **验证版本** and see **验证通过**. Click **完成安装** to exit. This verifies the running script version. Test translation on a regular web page.
+3. Click **安装或更新** and confirm the installation in Tampermonkey. Keep the wizard open until you click **验证版本** and see **验证通过**. Click **完成安装** to exit. This verifies the running plugin version. Test translation on a regular web page.
 
-**Already using SentBrige?** Open the userscript link above or choose **安装或更新** in the wizard. Confirm the update in Tampermonkey, reload the page and check the version at the top of the SentBrige panel.
+**Already using SentBrige?** Open the plugin link above or choose **安装或更新** in the wizard. Confirm the update in Tampermonkey, reload the page and check the version at the top of the SentBrige panel.
 
-**Upgrading from v1.0.3 or earlier?** The script name and namespace changed. Back up your existing script, then replace its contents with the [new code](dist/SentBrige.user.js) in the same editor to retain its settings. If two entries appear, disable the old copy.
+**Upgrading from v1.0.3 or earlier?** The plugin name and namespace changed. Back up your existing copy, then replace its contents with the [new code](dist/SentBrige.user.js) in the same editor to retain its settings. If two entries appear, disable the old copy.
 
 ## First reading
 
@@ -57,9 +63,9 @@ Each origin (scheme, host and port) remembers the two switches separately. They 
 
 **To read Chinese video comments in English**, turn on live comments in the player. On a page with a Chinese title, enable **本站中文页双语**, set **目标语言** to **英语** and click **保存并应用**. Supported text overlays move with their translations. Long translations may be shortened. Text drawn on a canvas or embedded in the video image cannot be read.
 
-- **Reading.** The script prioritizes nearby text, watches for newly loaded paragraphs and preserves inline links where possible. Adjust translation size, spacing, underlines, colors and hover curves.
+- **Reading.** The plugin prioritizes nearby text, watches for newly loaded paragraphs and preserves inline links where possible. Adjust translation size, spacing, underlines, colors and hover curves.
 - **Alignment.** One phrase can correspond to several spans in a different order. When a provider returns only text, SentBrige estimates the mapping. Some words may be grouped together or matched incorrectly.
-- **Limits.** The script runs on ordinary HTTP and HTTPS pages. It skips frames, editable fields, code blocks and content marked against translation. Images, canvas and closed shadow roots are outside its scope. Fixed-height containers can clip translations.
+- **Limits.** The plugin runs on ordinary HTTP and HTTPS pages. It skips frames, editable fields, code blocks and content marked against translation. Images, canvas and closed shadow roots are outside its scope. Fixed-height containers can clip translations.
 
 ## Providers and privacy
 
@@ -67,7 +73,7 @@ Edge's built-in Translator runs on the device by default. If a model is unavaila
 
 Optional providers include Azure Translator, Google Cloud Translation Basic v2, Baidu, a custom JSON endpoint and a Chat Completions endpoint. See the [request and response examples](docs/api.md). Custom endpoints require broad network permission (`@connect *`). Use only endpoints you trust.
 
-**Remote providers receive page text and may charge for each request.** Avoid remote translation on sensitive sites. Configure restricted credentials only on trusted pages. Keys are stored in Tampermonkey's script storage without additional encryption by SentBrige.
+**Remote providers receive page text and may charge for each request.** Avoid remote translation on sensitive sites. Configure restricted credentials only on trusted pages. Keys are stored in Tampermonkey's local storage for SentBrige without additional encryption by SentBrige.
 
 ## Build and contribute
 
@@ -81,6 +87,6 @@ node --check dist/SentBrige.user.js
 node --test tests/*.test.js
 ```
 
-Edit [src/](src/) and run `node scripts/build.mjs` to regenerate the script at the version in `package.json`. To prepare the next release, maintainers run `node scripts/build.mjs --release` once. Each invocation increments the decimal patch number, for example from `1.0.12` to `1.0.13`. Use `./scripts/build-installer.ps1 -Test` in PowerShell to build and test the Windows wizard.
+Edit [src/](src/) and run `node scripts/build.mjs` to rebuild the plugin at the version in `package.json`. To prepare the next release, maintainers run `node scripts/build.mjs --release` once. Each invocation increments the decimal patch number, for example from `1.0.13` to `1.0.14`. Use `./scripts/build-installer.ps1 -Test` in PowerShell to build and test the Windows wizard.
 
 [Contribute](CONTRIBUTING.md) · [Report a bug](https://github.com/imkionx/SentBrige/issues/new/choose) · [Changelog (中文)](CHANGELOG.md) · [MIT license](LICENSE)

@@ -2,7 +2,7 @@
 
 [回到首页](../README.md) · [使用指南](usage.md)
 
-在“翻译设置”里选择服务，输入该服务的配置并保存。所有网络接口都通过油猴的 `GM_xmlhttpRequest` 发送 POST 请求。脚本以匿名模式请求，不主动附带网页 Cookie，要求接口直接返回 JSON，拒绝重定向。单次网络请求超时为 45 秒。
+在“翻译设置”里选择服务，输入该服务的配置并保存。所有网络接口都通过油猴的 `GM_xmlhttpRequest` 发送 POST 请求。插件以匿名模式请求，不主动附带网页 Cookie，要求接口直接返回 JSON，拒绝重定向。单次网络请求超时为 45 秒。
 
 ## 内置服务
 
@@ -10,16 +10,16 @@
 | --- | --- | --- |
 | Edge 内置翻译 | 无需密钥。按语言对创建 `Translator` 会话并复用。首次可能下载模型。使用词组标注时会用同一模型在本机补查单词 | [Microsoft Edge Translator API](https://learn.microsoft.com/en-us/microsoft-edge/web-ai/translator-api) |
 | 微软 Azure Translator | 输入 Translator 密钥，资源要求时填区域。使用公共主机 `api.cognitive.microsofttranslator.com` 的 v3 接口，传入 `includeAlignment=true` | [文本翻译](https://learn.microsoft.com/zh-cn/azure/ai-services/translator/text-translation/reference/v3/translate) · [对齐数据与限制](https://learn.microsoft.com/en-us/azure/ai-services/translator/word-alignment) |
-| 谷歌 Cloud Translation | 启用 Basic v2 服务并填写 API 密钥。脚本调用 `translation.googleapis.com/language/translate/v2`，以纯文本批量翻译 | [Google Cloud Translation v2](https://docs.cloud.google.com/translate/docs/reference/rest/v2/translate) |
-| 百度通用翻译 | 填写通用文本翻译的 APP ID 和密钥。脚本按服务约定在本机生成签名，向 `fanyi-api.baidu.com/api/trans/vip/translate` 提交表单。批内句子用换行分隔 | [百度翻译开放平台](https://fanyi-api.baidu.com/product/11) · [开发文档](https://fanyi-api.baidu.com/doc/21) |
+| 谷歌 Cloud Translation | 启用 Basic v2 服务并填写 API 密钥。插件调用 `translation.googleapis.com/language/translate/v2`，以纯文本批量翻译 | [Google Cloud Translation v2](https://docs.cloud.google.com/translate/docs/reference/rest/v2/translate) |
+| 百度通用翻译 | 填写通用文本翻译的 APP ID 和密钥。插件按服务约定在本机生成签名，向 `fanyi-api.baidu.com/api/trans/vip/translate` 提交表单。批内句子用换行分隔 | [百度翻译开放平台](https://fanyi-api.baidu.com/product/11) · [开发文档](https://fanyi-api.baidu.com/doc/21) |
 
-Azure 返回 `alignment.proj` 时，脚本把两端都包含的范围转换为内部的左闭右开区间。有些语言对或句子会缺少对齐数据，这时使用本地估算。
+Azure 返回 `alignment.proj` 时，插件把两端都包含的范围转换为内部的左闭右开区间。有些语言对或句子会缺少对齐数据，这时使用本地估算。
 
 谷歌和百度的“额外查词辅助对齐”默认关闭。打开后，每个翻译批次最多选取 40 个不重复词项追加查词请求，可能增加等待时间和费用。查词失败仍保留已取得的整句译文。
 
 ## 自定义 API
 
-填写**完整接口地址**，例如 `https://translate.example.org/v1/translate`。地址仅用于说明，请换成自己的服务。允许 HTTPS，也支持本机 `http://localhost`、`http://127.0.0.1` 和 `http://[::1]`。请勿在 URL 中加入令牌。密钥框可留空，填写时只需令牌本身，脚本会添加 `Authorization: Bearer <token>` 请求头。
+填写**完整接口地址**，例如 `https://translate.example.org/v1/translate`。地址仅用于说明，请换成自己的服务。允许 HTTPS，也支持本机 `http://localhost`、`http://127.0.0.1` 和 `http://[::1]`。请勿在 URL 中加入令牌。密钥框可留空，填写时只需令牌本身，句桥会添加 `Authorization: Bearer <token>` 请求头。
 
 ### 请求体
 
@@ -84,13 +84,13 @@ Azure 返回 `alignment.proj` 时，脚本把两端都包含的范围转换为�
 }
 ```
 
-返回 HTTP 2xx，`translations` 的条数及顺序需与 `texts` 一致。每一项可以是字符串，也可以是含 `text` 的对象。`detected` 和 `pairs` 均可省略。每条译文必须是非空纯文本，长度最多 16,000 个 UTF-16 代码单元。脚本按文本插入，HTML 标签不会被执行。请勿合并多条译文或返回额外说明。
+返回 HTTP 2xx，`translations` 的条数及顺序需与 `texts` 一致。每一项可以是字符串，也可以是含 `text` 的对象。`detected` 和 `pairs` 均可省略。每条译文必须是非空纯文本，长度最多 16,000 个 UTF-16 代码单元。插件按文本插入，HTML 标签不会被执行。请勿合并多条译文或返回额外说明。
 
 ## AI 接口
 
 选择“AI · Chat Completions”，填入兼容服务的完整地址，例如 `https://ai.example.org/v1/chat/completions`、可用的模型名称及该服务要求的令牌。地址不会自动补路径。请使用可接受 `system` 与 `user` 消息的模型。
 
-脚本会发送 `model`、`stream: false` 和 `messages`。系统消息要求逐句翻译并输出带词语映射的 JSON，用户消息为上方请求体序列化后的字符串。每批最多三条。服务响应中 `choices[0].message.content` 应为一个字符串，其内容采用上方的 `translations` 对象格式。
+句桥会发送 `model`、`stream: false` 和 `messages`。系统消息要求逐句翻译并输出带词语映射的 JSON，用户消息为上方请求体序列化后的字符串。每批最多三条。服务响应中 `choices[0].message.content` 应为一个字符串，其内容采用上方的 `translations` 对象格式。
 
 示例为单句请求的兼容响应。
 
@@ -111,6 +111,6 @@ Azure 返回 `alignment.proj` 时，脚本把两端都包含的范围转换为�
 
 ## 费用、错误与调试
 
-主翻译请求出错后，面板提示原因并暂停排队任务。确认账户、额度、网络或输出格式后点击“重试”。变更配置请点“保存并应用”。重试和切换服务都可能再次提交文字。脚本不会自行把失败的请求转发给其他服务。
+主翻译请求出错后，面板提示原因并暂停排队任务。确认账户、额度、网络或输出格式后点击“重试”。变更配置请点“保存并应用”。重试和切换服务都可能再次提交文字。句桥不会自行把失败的请求转发给其他服务。
 
 可用 [接口测试](../tests/providers.test.js) 查看脱敏请求和返回数据。发布问题报告时，请移除密钥、令牌、私人正文和带认证信息的地址。
